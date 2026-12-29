@@ -22,6 +22,7 @@ import { AdminApp } from './components/AdminApp';
 import { Reveal } from './components/Reveal';
 import { PhotoGallery } from './components/PhotoGallery';
 import { GuestReviews } from './components/GuestReviews';
+import { FaqSection } from './components/FaqSection';
 
 const HERO_IMG = '/src/assets/images/sondeep_hero_1798559011467.jpg';
 const COURTYARD_IMG = '/src/assets/images/nyeri_garden_courtyard_1798559010954.jpg';
@@ -351,6 +352,9 @@ export default function App() {
       {/* Guest Reviews & Ratings */}
       <GuestReviews units={units} />
 
+      {/* Frequently Asked Questions */}
+      <FaqSection settings={settings} />
+
       {/* Location & Contact Map */}
       <LocationMap settings={settings} />
 
@@ -383,6 +387,9 @@ export default function App() {
                 </a>
                 <a href="#reviews" className="hover:text-white">
                   Guest Reviews
+                </a>
+                <a href="#faq" className="hover:text-white">
+                  FAQ
                 </a>
                 <a href="#location" className="hover:text-white">
                   Location Map
