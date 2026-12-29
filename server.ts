@@ -9,6 +9,7 @@ import { db } from './src/db/index.ts';
 import {
   blockedDates,
   bookings,
+  guestReviews,
   payments,
   propertySettings,
   seasonalRates,
@@ -168,6 +169,14 @@ const settingsPatchSchema = z.object({
   mapLat: z.coerce.number().min(-90).max(90).optional(),
   mapLng: z.coerce.number().min(-180).max(180).optional(),
   directionsNote: z.string().trim().max(500).optional(),
+});
+
+const publicReviewSchema = z.object({
+  guestName: z.string().trim().min(2).max(80),
+  unitName: z.string().trim().min(2).max(80).default('Bedsitter'),
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().min(10).max(600),
+  stayLabel: z.string().trim().max(40).optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -590,6 +599,87 @@ app.post('/api/public/bookings/cancel-request', async (req: Request, res: Respon
   } catch (error) {
     console.error('Cancel request error:', error);
     res.status(500).json({ error: 'Unable to submit cancellation request.' });
+  }
+});
+
+app.get('/api/public/reviews', async (_req: Request, res: Response) => {
+  try {
+    const rows = await db
+      .select()
+      .from(guestReviews)
+      .orderBy(desc(guestReviews.createdAt))
+      .limit(50);
+
+    const [stats] = await db
+      .select({
+        count: sql<number>`COUNT(*)::int`,
+        avg: sql<number>`COALESCE(AVG(${guestReviews.rating}), 0)::float`,
+      })
+      .from(guestReviews);
+
+    const totalCount = Number(stats?.count ?? 0);
+    const averageRating = totalCount > 0 ? Math.round(Number(stats?.avg ?? 0) * 10) / 10 : 0;
+
+    res.json({
+      reviews: rows.map((r) => ({
+        id: r.id,
+        guestName: r.guestName,
+        unitName: r.unitName,
+        rating: r.rating,
+        comment: r.comment,
+        stayLabel: r.stayLabel,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      averageRating,
+      totalCount,
+    });
+  } catch (error) {
+    console.error('Failed to load guest reviews:', error);
+    res.status(500).json({ error: 'Unable to load guest reviews right now.' });
+  }
+});
+
+app.post('/api/public/reviews', async (req: Request, res: Response) => {
+  const parsed = publicReviewSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: 'Please enter your name, a 1–5 star rating, and a brief review (at least 10 characters).',
+    });
+    return;
+  }
+
+  const defaultStayLabel = new Intl.DateTimeFormat('en-KE', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Nairobi',
+  }).format(new Date());
+
+  try {
+    const [created] = await db
+      .insert(guestReviews)
+      .values({
+        guestName: parsed.data.guestName,
+        unitName: parsed.data.unitName,
+        rating: parsed.data.rating,
+        comment: parsed.data.comment,
+        stayLabel: parsed.data.stayLabel?.trim() || defaultStayLabel,
+      })
+      .returning();
+
+    res.status(201).json({
+      review: {
+        id: created.id,
+        guestName: created.guestName,
+        unitName: created.unitName,
+        rating: created.rating,
+        comment: created.comment,
+        stayLabel: created.stayLabel,
+        createdAt: created.createdAt.toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error('Failed to save guest review:', error);
+    res.status(500).json({ error: 'Unable to submit your review right now. Please try again.' });
   }
 });
 

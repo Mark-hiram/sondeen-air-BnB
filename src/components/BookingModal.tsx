@@ -185,13 +185,13 @@ export function BookingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl border border-[#DDE3DF] bg-white shadow-2xl sm:rounded-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#DDE3DF] bg-white/95 px-5 py-4 backdrop-blur-xs">
+      <div className="animate-rise-in max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl border border-[#DDE3DF] bg-white shadow-2xl dark:border-[#1E3A30] dark:bg-[#0E2019] sm:rounded-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#DDE3DF] bg-white/95 px-5 py-4 backdrop-blur-xs dark:border-[#1E3A30] dark:bg-[#0E2019]/95">
           <div>
-            <h2 className="font-display text-xl font-semibold text-[#0F3D2E]">
+            <h2 className="font-display text-xl font-semibold text-[#0F3D2E] dark:text-[#E5C773]">
               {confirmedBooking ? 'Booking Summary' : 'Reserve Your Stay'}
             </h2>
-            <p className="text-xs text-[#52615A]">
+            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">
               {confirmedBooking
                 ? `Reference ${confirmedBooking.reference}`
                 : 'No account needed · Free cancellation up to 24 hours before check-in'}
@@ -201,7 +201,7 @@ export function BookingModal({
             type="button"
             onClick={onClose}
             aria-label="Close booking window"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDE3DF] text-[#52615A] hover:bg-[#F4F7F5]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDE3DF] text-[#52615A] hover:bg-[#F4F7F5] dark:border-[#24463A] dark:text-[#A7B8B0] dark:hover:bg-[#163329]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -209,57 +209,57 @@ export function BookingModal({
 
         {confirmedBooking ? (
           <div className="p-6 sm:p-8">
-            <div className="rounded-2xl border border-[#DDE3DF] bg-[#F7F8F6] p-6">
+            <div className="rounded-2xl border border-[#DDE3DF] bg-[#F7F8F6] p-6 dark:border-[#1E3A30] dark:bg-[#0A1914]">
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#0F3D2E]" />
+                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#0F3D2E] dark:text-[#E5C773]" />
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-display text-2xl font-semibold text-[#0F3D2E]">
+                  <h3 className="font-display text-2xl font-semibold text-[#0F3D2E] dark:text-[#E8F0EC]">
                     {confirmedBooking.paymentStatus === 'paid'
                       ? 'Booking confirmed & paid'
                       : 'Reservation confirmed — pay on arrival'}
                   </h3>
-                  <p className="mt-1 text-sm text-[#52615A]">
+                  <p className="mt-1 text-sm text-[#52615A] dark:text-[#A7B8B0]">
                     Keep your booking reference safe to look up your stay or request changes anytime.
                   </p>
                 </div>
               </div>
 
-              <div className="mt-6 grid gap-4 border-t border-[#DDE3DF] pt-5 text-sm sm:grid-cols-2">
+              <div className="mt-6 grid gap-4 border-t border-[#DDE3DF] pt-5 text-sm dark:border-[#1E3A30] sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-[#52615A]">Booking Reference</p>
-                  <p className="mt-0.5 font-mono text-xl font-bold text-[#0F3D2E] tabular-nums">
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Booking Reference</p>
+                  <p className="mt-0.5 font-mono text-xl font-bold text-[#0F3D2E] tabular-nums dark:text-[#E5C773]">
                     {confirmedBooking.reference}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#52615A]">Total Amount</p>
-                  <p className="mt-0.5 font-mono text-xl font-bold text-[#0F3D2E] tabular-nums">
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Total Amount</p>
+                  <p className="mt-0.5 font-mono text-xl font-bold text-[#0F3D2E] tabular-nums dark:text-[#E5C773]">
                     {formatKes(confirmedBooking.totalAmountKes)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#52615A]">Unit & Guests</p>
-                  <p className="mt-0.5 font-medium text-[#18241E]">
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Unit & Guests</p>
+                  <p className="mt-0.5 font-medium text-[#18241E] dark:text-[#E8F0EC]">
                     {confirmedBooking.unitName} · {confirmedBooking.guestCount}{' '}
                     {confirmedBooking.guestCount === 1 ? 'guest' : 'guests'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#52615A]">Check-in / Check-out</p>
-                  <p className="mt-0.5 font-medium text-[#18241E]">
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Check-in / Check-out</p>
+                  <p className="mt-0.5 font-medium text-[#18241E] dark:text-[#E8F0EC]">
                     {formatShortDate(confirmedBooking.checkIn)} ({formatTime12h(confirmedBooking.customCheckInTime)}) →{' '}
                     {formatShortDate(confirmedBooking.checkOut)} ({formatTime12h(confirmedBooking.customCheckOutTime)})
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#52615A]">Guest</p>
-                  <p className="mt-0.5 font-medium text-[#18241E]">
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Guest</p>
+                  <p className="mt-0.5 font-medium text-[#18241E] dark:text-[#E8F0EC]">
                     {confirmedBooking.guestName} · {formatPhoneDisplay(confirmedBooking.guestPhone)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#52615A]">Payment Method</p>
-                  <p className="mt-0.5 font-medium text-[#18241E]">
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Payment Method</p>
+                  <p className="mt-0.5 font-medium text-[#18241E] dark:text-[#E8F0EC]">
                     {confirmedBooking.paymentStatus === 'paid'
                       ? 'Paid (Verified)'
                       : 'Pay on arrival'}
@@ -272,7 +272,7 @@ export function BookingModal({
               <button
                 type="button"
                 onClick={() => onOpenReceipt(confirmedBooking)}
-                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#164E3B]"
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#164E3B] dark:bg-[#C69C3A] dark:text-[#0A291F] dark:hover:bg-[#D8B55B]"
               >
                 <Printer className="h-4 w-4" />
                 <span>Print Receipt</span>
@@ -284,7 +284,7 @@ export function BookingModal({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-[#0F3D2E] hover:bg-[#E8F0EC]"
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#0F3D2E] px-5 py-2.5 text-sm font-semibold text-[#0F3D2E] hover:bg-[#E8F0EC] dark:border-[#2B5445] dark:text-[#E5C773] dark:hover:bg-[#163329]"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>Share on WhatsApp</span>
@@ -292,7 +292,7 @@ export function BookingModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#DDE3DF] px-5 py-2.5 text-sm font-medium text-[#52615A] hover:bg-[#F4F7F5]"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#DDE3DF] px-5 py-2.5 text-sm font-medium text-[#52615A] hover:bg-[#F4F7F5] dark:border-[#24463A] dark:text-[#A7B8B0] dark:hover:bg-[#163329]"
               >
                 Done
               </button>
@@ -302,7 +302,7 @@ export function BookingModal({
           <form onSubmit={handleSubmit} className="grid gap-6 p-5 sm:p-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#18241E]">
+                <label className="mb-1.5 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                   Select Unit
                 </label>
                 <div className="grid gap-2.5 sm:grid-cols-2">
@@ -313,12 +313,12 @@ export function BookingModal({
                       onClick={() => setUnitId(u.id)}
                       className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
                         u.id === unitId
-                          ? 'border-[#0F3D2E] bg-[#E8F0EC]'
-                          : 'border-[#DDE3DF] bg-white hover:bg-[#F7F8F6]'
+                          ? 'border-[#0F3D2E] bg-[#E8F0EC] dark:border-[#C69C3A] dark:bg-[#133529]'
+                          : 'border-[#DDE3DF] bg-white hover:bg-[#F7F8F6] dark:border-[#24463A] dark:bg-[#0A1914] dark:hover:bg-[#132E24]'
                       }`}
                     >
-                      <span className="text-sm font-semibold text-[#0F3D2E]">{u.name}</span>
-                      <span className="mt-0.5 font-mono text-xs text-[#52615A] tabular-nums">
+                      <span className="text-sm font-semibold text-[#0F3D2E] dark:text-[#E8F0EC]">{u.name}</span>
+                      <span className="mt-0.5 font-mono text-xs text-[#52615A] tabular-nums dark:text-[#A7B8B0]">
                         {formatKes(u.baseRateKes)}/night · Max {u.maxGuests}
                       </span>
                     </button>
@@ -328,7 +328,7 @@ export function BookingModal({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="bk-checkin" className="mb-1 block text-xs font-semibold text-[#18241E]">
+                  <label htmlFor="bk-checkin" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                     Check-in
                   </label>
                   <input
@@ -338,11 +338,11 @@ export function BookingModal({
                     value={checkIn}
                     onChange={(e) => setCheckIn(e.target.value)}
                     required
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm tabular-nums focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm tabular-nums focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:focus:border-[#C69C3A]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="bk-checkout" className="mb-1 block text-xs font-semibold text-[#18241E]">
+                  <label htmlFor="bk-checkout" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                     Check-out
                   </label>
                   <input
@@ -352,18 +352,18 @@ export function BookingModal({
                     value={checkOut}
                     onChange={(e) => setCheckOut(e.target.value)}
                     required
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm tabular-nums focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm tabular-nums focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:focus:border-[#C69C3A]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="bk-guests" className="mb-1 block text-xs font-semibold text-[#18241E]">
+                  <label htmlFor="bk-guests" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                     Guests
                   </label>
                   <select
                     id="bk-guests"
                     value={guestCount}
                     onChange={(e) => setGuestCount(Number(e.target.value))}
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] bg-white px-3 text-sm focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] bg-white px-3 text-sm focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:focus:border-[#C69C3A]"
                   >
                     {Array.from({ length: selectedUnit?.maxGuests ?? 2 }).map((_, i) => (
                       <option key={i + 1} value={i + 1}>
@@ -376,13 +376,13 @@ export function BookingModal({
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#18241E]">
+                  <span className="text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                     Availability Calendar
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowCalendar((v) => !v)}
-                    className="text-xs font-medium text-[#0F3D2E] underline-offset-2 hover:underline"
+                    className="text-xs font-medium text-[#0F3D2E] underline-offset-2 hover:underline dark:text-[#E5C773]"
                   >
                     {showCalendar ? 'Hide' : 'Show'}
                   </button>
@@ -400,7 +400,7 @@ export function BookingModal({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label htmlFor="bk-name" className="mb-1 block text-xs font-semibold text-[#18241E]">
+                  <label htmlFor="bk-name" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                     Full Name
                   </label>
                   <input
@@ -410,11 +410,11 @@ export function BookingModal({
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
                     placeholder="e.g. Jane Wanjiku"
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:placeholder:text-[#5F756B] dark:focus:border-[#C69C3A]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="bk-phone" className="mb-1 block text-xs font-semibold text-[#18241E]">
+                  <label htmlFor="bk-phone" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
                     Phone Number (Call / WhatsApp)
                   </label>
                   <input
@@ -424,12 +424,12 @@ export function BookingModal({
                     value={guestPhone}
                     onChange={(e) => setGuestPhone(e.target.value)}
                     placeholder="0712 345 678"
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm tabular-nums focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm tabular-nums focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:placeholder:text-[#5F756B] dark:focus:border-[#C69C3A]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="bk-email" className="mb-1 block text-xs font-semibold text-[#18241E]">
-                    Email <span className="font-normal text-[#52615A]">(optional)</span>
+                  <label htmlFor="bk-email" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
+                    Email <span className="font-normal text-[#52615A] dark:text-[#A7B8B0]">(optional)</span>
                   </label>
                   <input
                     id="bk-email"
@@ -437,12 +437,12 @@ export function BookingModal({
                     value={guestEmail}
                     onChange={(e) => setGuestEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:placeholder:text-[#5F756B] dark:focus:border-[#C69C3A]"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="bk-notes" className="mb-1 block text-xs font-semibold text-[#18241E]">
-                    Arrival Note <span className="font-normal text-[#52615A]">(optional)</span>
+                  <label htmlFor="bk-notes" className="mb-1 block text-xs font-semibold text-[#18241E] dark:text-[#E8F0EC]">
+                    Arrival Note <span className="font-normal text-[#52615A] dark:text-[#A7B8B0]">(optional)</span>
                   </label>
                   <input
                     id="bk-notes"
@@ -450,52 +450,52 @@ export function BookingModal({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Preferred arrival time or special request"
-                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm focus:border-[#0F3D2E] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#DDE3DF] px-3 text-sm focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:placeholder:text-[#5F756B] dark:focus:border-[#C69C3A]"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded-2xl border border-[#DDE3DF] bg-[#F7F8F6] p-5 lg:col-span-5">
+            <div className="flex flex-col justify-between rounded-2xl border border-[#DDE3DF] bg-[#F7F8F6] p-5 dark:border-[#1E3A30] dark:bg-[#0A1914] lg:col-span-5">
               <div>
-                <h3 className="text-sm font-semibold text-[#0F3D2E]">Price Summary</h3>
-                <p className="mt-0.5 text-xs text-[#52615A]">
+                <h3 className="text-sm font-semibold text-[#0F3D2E] dark:text-[#E5C773]">Price Summary</h3>
+                <p className="mt-0.5 text-xs text-[#52615A] dark:text-[#A7B8B0]">
                   Calculated securely on our server · Default check-in{' '}
                   {formatTime12h(settings.defaultCheckInTime)}, check-out{' '}
                   {formatTime12h(settings.defaultCheckOutTime)} (adjustable by host)
                 </p>
 
-                <div className="mt-4 min-h-[120px] border-y border-[#DDE3DF] py-3">
+                <div className="mt-4 min-h-[120px] border-y border-[#DDE3DF] py-3 dark:border-[#1E3A30]">
                   {quoteLoading ? (
                     <div className="space-y-2 py-2">
-                      <div className="h-4 w-3/4 animate-pulse rounded bg-[#E8F0EC]" />
-                      <div className="h-4 w-1/2 animate-pulse rounded bg-[#E8F0EC]" />
+                      <div className="h-4 w-3/4 animate-pulse rounded bg-[#E8F0EC] dark:bg-[#163329]" />
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-[#E8F0EC] dark:bg-[#163329]" />
                     </div>
                   ) : quoteError ? (
-                    <p className="text-xs text-[#991B1B]">{quoteError}</p>
+                    <p className="text-xs text-[#991B1B] dark:text-[#FCA5A5]">{quoteError}</p>
                   ) : quote ? (
                     <div className="space-y-2 text-xs">
                       {!quote.available && (
-                        <div className="rounded-lg bg-[#FEE2E2] p-2.5 text-[#991B1B]">
+                        <div className="rounded-lg bg-[#FEE2E2] p-2.5 text-[#991B1B] dark:bg-[#3B1515] dark:text-[#FCA5A5]">
                           {quote.conflictReason}
                         </div>
                       )}
                       {quote.nightlyBreakdown.slice(0, 6).map((n) => (
                         <div key={n.date} className="flex items-center justify-between">
-                          <span className="text-[#52615A] tabular-nums">
+                          <span className="text-[#52615A] tabular-nums dark:text-[#A7B8B0]">
                             {formatShortDate(n.date)} · {n.label}
                           </span>
-                          <span className="font-mono font-medium text-[#18241E] tabular-nums">
+                          <span className="font-mono font-medium text-[#18241E] tabular-nums dark:text-[#E8F0EC]">
                             {formatKes(n.rateKes)}
                           </span>
                         </div>
                       ))}
                       {quote.nightlyBreakdown.length > 6 && (
-                        <p className="text-[11px] text-[#52615A]">
+                        <p className="text-[11px] text-[#52615A] dark:text-[#A7B8B0]">
                           + {quote.nightlyBreakdown.length - 6} more nights
                         </p>
                       )}
-                      <div className="flex items-center justify-between border-t border-[#DDE3DF] pt-2.5 text-sm font-bold text-[#0F3D2E]">
+                      <div className="flex items-center justify-between border-t border-[#DDE3DF] pt-2.5 text-sm font-bold text-[#0F3D2E] dark:border-[#1E3A30] dark:text-[#E5C773]">
                         <span>
                           Total ({quote.nights} {quote.nights === 1 ? 'night' : 'nights'})
                         </span>
@@ -505,17 +505,17 @@ export function BookingModal({
                       </div>
                     </div>
                   ) : (
-                    <p className="py-4 text-xs text-[#52615A]">
+                    <p className="py-4 text-xs text-[#52615A] dark:text-[#A7B8B0]">
                       Select check-in and check-out dates to see your exact stay total.
                     </p>
                   )}
                 </div>
 
-                <div className="mt-4 rounded-xl border border-[#0F3D2E] bg-white p-3.5">
-                  <div className="text-xs font-semibold text-[#0F3D2E]">
+                <div className="mt-4 rounded-xl border border-[#0F3D2E] bg-white p-3.5 dark:border-[#C69C3A]/60 dark:bg-[#10261F]">
+                  <div className="text-xs font-semibold text-[#0F3D2E] dark:text-[#E5C773]">
                     No deposit required · Pay on arrival
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[#52615A]">
+                  <p className="mt-0.5 text-[11px] text-[#52615A] dark:text-[#A7B8B0]">
                     Your dates are confirmed immediately. Pay in person when you check in.
                   </p>
                 </div>
@@ -523,18 +523,18 @@ export function BookingModal({
 
               <div className="mt-6">
                 {submitError && (
-                  <p className="mb-3 rounded-lg bg-[#FEE2E2] p-2.5 text-xs text-[#991B1B]">
+                  <p className="mb-3 rounded-lg bg-[#FEE2E2] p-2.5 text-xs text-[#991B1B] dark:bg-[#3B1515] dark:text-[#FCA5A5]">
                     {submitError}
                   </p>
                 )}
                 <button
                   type="submit"
                   disabled={submitting || quoteLoading || !quote?.available}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#C69C3A] px-5 py-3 text-sm font-semibold text-[#0A291F] transition-colors hover:bg-[#AE8629] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#C69C3A] px-5 py-3 text-sm font-semibold text-[#0A291F] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#AE8629] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? 'Confirming...' : 'Confirm Booking (Pay on Arrival)'}
                 </button>
-                <p className="mt-2 text-center text-[11px] text-[#52615A]">
+                <p className="mt-2 text-center text-[11px] text-[#52615A] dark:text-[#A7B8B0]">
                   Free cancellation up to {settings.freeCancellationHours} hours before check-in.
                 </p>
               </div>

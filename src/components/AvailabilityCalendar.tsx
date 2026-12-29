@@ -72,30 +72,30 @@ export function AvailabilityCalendar({
     unavailable.some((r) => r.endDate === iso) && getDayStatus(iso) === 'available';
 
   return (
-    <div className={`w-full rounded-xl border border-[#DDE3DF] bg-white ${compact ? 'p-3' : 'p-4'}`}>
+    <div className={`w-full rounded-xl border border-[#DDE3DF] bg-white transition-colors dark:border-[#1E3A30] dark:bg-[#0E2019] ${compact ? 'p-3' : 'p-4'}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setMonthOffset((v) => Math.max(0, v - 1))}
           disabled={monthOffset === 0}
           aria-label="Previous month"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDE3DF] text-[#0F3D2E] transition-colors hover:bg-[#F4F7F5] disabled:opacity-35"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDE3DF] text-[#0F3D2E] transition-colors hover:bg-[#F4F7F5] disabled:opacity-35 dark:border-[#24463A] dark:text-[#E5C773] dark:hover:bg-[#163329]"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <div className="text-sm font-semibold text-[#18241E]">{monthLabel}</div>
+        <div className="text-sm font-semibold text-[#18241E] dark:text-[#E8F0EC]">{monthLabel}</div>
         <button
           type="button"
           onClick={() => setMonthOffset((v) => Math.min(11, v + 1))}
           disabled={monthOffset >= 11}
           aria-label="Next month"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDE3DF] text-[#0F3D2E] transition-colors hover:bg-[#F4F7F5] disabled:opacity-35"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDE3DF] text-[#0F3D2E] transition-colors hover:bg-[#F4F7F5] disabled:opacity-35 dark:border-[#24463A] dark:text-[#E5C773] dark:hover:bg-[#163329]"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[#52615A]">
+      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[#52615A] dark:text-[#A7B8B0]">
         {WEEKDAYS.map((w) => (
           <div key={w} className="py-1">
             {w}
@@ -129,19 +129,19 @@ export function AvailabilityCalendar({
             'relative flex h-10 w-full flex-col items-center justify-center rounded-lg text-xs font-medium tabular-nums transition-colors';
 
           if (selected) {
-            cellClasses += ' bg-[#0F3D2E] text-white font-semibold';
+            cellClasses += ' bg-[#0F3D2E] text-white font-semibold dark:bg-[#C69C3A] dark:text-[#0A291F]';
           } else if (inRange) {
-            cellClasses += ' bg-[#E8F0EC] text-[#0F3D2E]';
+            cellClasses += ' bg-[#E8F0EC] text-[#0F3D2E] dark:bg-[#163B2E] dark:text-[#E5C773]';
           } else if (status === 'past') {
-            cellClasses += ' text-[#B4BEB9] cursor-default';
+            cellClasses += ' text-[#B4BEB9] cursor-default dark:text-[#41584E]';
           } else if (status === 'booked') {
-            cellClasses += ' bg-[#F3ECEC] text-[#9B6B6B] line-through';
+            cellClasses += ' bg-[#F3ECEC] text-[#9B6B6B] line-through dark:bg-[#2F1A1A] dark:text-[#D19A9A]';
           } else if (status === 'blocked') {
-            cellClasses += ' bg-[#EFECE6] text-[#7D7465] line-through';
+            cellClasses += ' bg-[#EFECE6] text-[#7D7465] line-through dark:bg-[#242621] dark:text-[#9E9584]';
           } else if (status === 'held') {
-            cellClasses += ' bg-[#F9F2DF] text-[#8D6B1D]';
+            cellClasses += ' bg-[#F9F2DF] text-[#8D6B1D] dark:bg-[#3A2E11] dark:text-[#F1D58A]';
           } else {
-            cellClasses += ' text-[#18241E] hover:bg-[#E8F0EC] hover:text-[#0F3D2E]';
+            cellClasses += ' text-[#18241E] hover:bg-[#E8F0EC] hover:text-[#0F3D2E] dark:text-[#E8F0EC] dark:hover:bg-[#163329] dark:hover:text-[#E5C773]';
           }
 
           return (
@@ -158,7 +158,7 @@ export function AvailabilityCalendar({
                   : status === 'blocked'
                     ? 'Blocked / unavailable'
                     : status === 'held'
-                      ? 'Held for 15 minutes'
+                      ? 'Pending payment'
                       : turnover
                         ? 'Available (previous guest checks out)'
                         : 'Available'
@@ -170,21 +170,21 @@ export function AvailabilityCalendar({
                 <span className="text-[9px] leading-none font-normal">Hold</span>
               )}
               {turnover && !selected && status === 'available' && (
-                <span className="text-[9px] leading-none font-normal text-[#8D6B1D]">CO*</span>
+                <span className="text-[9px] leading-none font-normal text-[#8D6B1D] dark:text-[#E5C773]">CO*</span>
               )}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#DDE3DF] pt-2.5 text-[11px] text-[#52615A]">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#DDE3DF] pt-2.5 text-[11px] text-[#52615A] dark:border-[#1E3A30] dark:text-[#A7B8B0]">
         <span>Open = Available</span>
         <span aria-hidden="true">·</span>
-        <span className="line-through text-[#9B6B6B]">Booked</span>
+        <span className="line-through text-[#9B6B6B] dark:text-[#D19A9A]">Booked</span>
         <span aria-hidden="true">·</span>
-        <span className="text-[#8D6B1D]">Hold (15 min)</span>
+        <span className="text-[#8D6B1D] dark:text-[#E5C773]">Pending</span>
         <span aria-hidden="true">·</span>
-        <span className="text-[#7D7465]">CO* Check-out day free for check-in</span>
+        <span className="text-[#7D7465] dark:text-[#A7B8B0]">CO* Check-out day free for check-in</span>
       </div>
     </div>
   );

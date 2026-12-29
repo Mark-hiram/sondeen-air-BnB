@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Playfair Display", Georgia, serif;
@@ -33,6 +34,12 @@
     background-color: #ffffff;
   }
 
+  html.dark {
+    color-scheme: dark;
+    color: #e8f0ec;
+    background-color: #081410;
+  }
+
   h1, h2, h3 {
     text-wrap: balance;
   }
@@ -42,10 +49,99 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Opening page & scroll reveal animations (GPU-accelerated, zero JS bloat) */
+@keyframes hero-settle {
+  from {
+    transform: scale(1.07);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gold-shimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+@keyframes mountain-drift {
+  0% {
+    transform: scale(1.03) translate3d(-1.2%, 0, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(1%, -1.4%, 0);
+  }
+  100% {
+    transform: scale(1.05) translate3d(-0.6%, -0.8%, 0);
+  }
+}
+
+.animate-hero-settle {
+  animation: hero-settle 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-mountain-drift {
+  animation: mountain-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.animate-rise-in {
+  animation: rise-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-delay-100 {
+  animation-delay: 100ms;
+}
+
+.animate-delay-200 {
+  animation-delay: 200ms;
+}
+
+.animate-delay-320 {
+  animation-delay: 320ms;
+}
+
+.animate-delay-440 {
+  animation-delay: 440ms;
+}
+
+.reveal-base {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-base.reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 /* Smooth reduced-motion compliance */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .reveal-base {
+    opacity: 1 !important;
+    transform: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -70,9 +166,14 @@
     width: 100%;
     max-width: 100%;
     background: #ffffff !important;
+    color: #18241e !important;
     padding: 24px !important;
     box-shadow: none !important;
     border: none !important;
+  }
+  #printable-receipt * {
+    color: #18241e !important;
+    border-color: #dde3df !important;
   }
   .no-print {
     display: none !important;

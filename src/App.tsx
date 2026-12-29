@@ -19,9 +19,13 @@ import { LookupSection } from './components/LookupSection';
 import { BookingModal } from './components/BookingModal';
 import { ReceiptModal } from './components/ReceiptModal';
 import { AdminApp } from './components/AdminApp';
+import { Reveal } from './components/Reveal';
+import { PhotoGallery } from './components/PhotoGallery';
+import { GuestReviews } from './components/GuestReviews';
 
 const HERO_IMG = '/src/assets/images/sondeep_hero_1798559011467.jpg';
 const COURTYARD_IMG = '/src/assets/images/nyeri_garden_courtyard_1798559010954.jpg';
+const MT_KENYA_BG = '/src/assets/images/mount_kenya_snow_peaks_1798561556177.jpg';
 
 const FALLBACK_SETTINGS: PropertySettings = {
   id: 1,
@@ -51,6 +55,27 @@ export default function App() {
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [receiptBooking, setReceiptBooking] = useState<BookingRecord | null>(null);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('sondeep-theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const shouldApplyDark = view === 'guest' && isDark;
+    document.documentElement.classList.toggle('dark', shouldApplyDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', shouldApplyDark ? '#081410' : '#0F3D2E');
+    }
+    try {
+      window.localStorage.setItem('sondeep-theme', isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [isDark, view]);
 
   const loadProperty = async () => {
     try {
@@ -122,56 +147,69 @@ export default function App() {
     units.length > 0 ? Math.max(...units.map((u) => u.baseRateKes)) : 6000;
 
   return (
-    <div id="top" className="min-h-screen bg-white text-[#18241E]">
+    <div id="top" className="relative min-h-screen bg-[#0C261D] text-[#18241E] transition-colors duration-200 dark:bg-[#071611] dark:text-[#E8F0EC]">
+      {/* Fixed ambient animated Mount Kenya background (stays stationary while content scrolls) */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none" aria-hidden="true">
+        <img
+          src={MT_KENYA_BG}
+          alt=""
+          loading="eager"
+          className="animate-mountain-drift h-full w-full object-cover object-[center_28%]"
+        />
+      </div>
+
       {quotaBanner}
       <GuestHeader
         propertyName={settings.propertyName}
+        isDark={isDark}
+        onToggleTheme={() => setIsDark((v) => !v)}
         onBookNow={() => openBooking()}
         onOpenAdmin={() => setView('admin')}
       />
 
       {loadError && (
-        <div className="bg-[#FEE2E2] px-4 py-2.5 text-center text-xs text-[#991B1B]">
+        <div className="relative z-10 bg-[#FEE2E2] px-4 py-2.5 text-center text-xs text-[#991B1B] dark:bg-[#3B1515] dark:text-[#FCA5A5]">
           {loadError}
         </div>
       )}
 
+      <main className="relative z-10">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-[#0F3D2E]">
+      <section className="relative overflow-hidden bg-[#0F3D2E] dark:bg-[#050E0B]">
         <div className="absolute inset-0">
           <SafeImage
             src={HERO_IMG}
             alt="Sondeep Air BnB residence in Kimathi, Nyeri"
             loading="eager"
-            className="h-full w-full object-cover"
+            className="animate-hero-settle h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#092119]/92 via-[#0F3D2E]/65 to-[#092119]/40" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#092119]/92 via-[#0F3D2E]/65 to-[#092119]/40 dark:from-[#040C09]/95 dark:via-[#081C15]/70 dark:to-[#040C09]/45" />
         </div>
 
         <div className="relative mx-auto flex min-h-[520px] max-w-6xl flex-col justify-end px-4 py-16 sm:px-6 md:min-h-[600px] md:py-24 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wider text-[#E5C773]">
+            <p className="animate-rise-in animate-delay-100 text-xs font-semibold tracking-wider text-[#E5C773]">
               Kimathi, Nyeri · Near the Seminary
             </p>
-            <h1 className="mt-3 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl md:text-6xl">
+            <h1 className="animate-rise-in animate-delay-200 mt-3 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl md:text-6xl">
               {settings.tagline}
             </h1>
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-base">
+            <p className="animate-rise-in animate-delay-320 mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-base">
               Clean, quiet furnished stays in the heart of Nyeri. Book online with no deposit required and pay comfortably on arrival.
             </p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="animate-rise-in animate-delay-440 mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <button
                 type="button"
                 onClick={() => openBooking()}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#C69C3A] px-7 py-3 text-sm font-semibold text-[#0A291F] transition-colors hover:bg-[#D8B55B] whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#C69C3A] px-7 py-3 text-sm font-semibold text-[#0A291F] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#D8B55B] hover:shadow-lg whitespace-nowrap"
               >
                 Check Dates & Book
               </button>
               <div className="flex gap-2.5">
                 <a
                   href={toTelHref(settings.primaryPhone)}
-                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 whitespace-nowrap sm:flex-none"
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/20 whitespace-nowrap sm:flex-none"
                 >
                   <Phone className="h-4 w-4 shrink-0" />
                   <span className="tabular-nums">{settings.primaryPhone}</span>
@@ -183,7 +221,7 @@ export default function App() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 whitespace-nowrap"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/20 whitespace-nowrap"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" />
                   <span>WhatsApp</span>
@@ -195,58 +233,58 @@ export default function App() {
       </section>
 
       {/* Full-width 4-column key facts strip */}
-      <section className="border-b border-[#DDE3DF] bg-[#F7F8F6]">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y divide-[#DDE3DF] sm:divide-y-0 lg:grid-cols-4">
-          <div className="px-5 py-5">
-            <p className="text-xs text-[#52615A]">Nightly Rates</p>
-            <p className="mt-1 font-mono text-base font-semibold text-[#0F3D2E] tabular-nums sm:text-lg">
+      <section className="border-b border-[#DDE3DF] bg-[#F7F8F6] transition-colors duration-200 dark:border-[#1E3A30] dark:bg-[#0D1E18]">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y divide-[#DDE3DF] dark:divide-[#1E3A30] sm:divide-y-0 lg:grid-cols-4">
+          <Reveal delayMs={40} className="px-5 py-5">
+            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Nightly Rates</p>
+            <p className="mt-1 font-mono text-base font-semibold text-[#0F3D2E] tabular-nums dark:text-[#E5C773] sm:text-lg">
               {formatKes(lowestRate)} – {formatKes(highestRate)}
             </p>
-          </div>
-          <div className="px-5 py-5">
-            <p className="text-xs text-[#52615A]">Deposit Policy</p>
-            <p className="mt-1 text-base font-semibold text-[#0F3D2E] sm:text-lg">
+          </Reveal>
+          <Reveal delayMs={110} className="px-5 py-5">
+            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Deposit Policy</p>
+            <p className="mt-1 text-base font-semibold text-[#0F3D2E] dark:text-[#E8F0EC] sm:text-lg">
               Pay on arrival
             </p>
-          </div>
-          <div className="px-5 py-5">
-            <p className="text-xs text-[#52615A]">Cancellation</p>
-            <p className="mt-1 text-base font-semibold text-[#0F3D2E] sm:text-lg">
+          </Reveal>
+          <Reveal delayMs={180} className="px-5 py-5">
+            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Cancellation</p>
+            <p className="mt-1 text-base font-semibold text-[#0F3D2E] dark:text-[#E8F0EC] sm:text-lg">
               Free ({settings.freeCancellationHours}h notice)
             </p>
-          </div>
-          <div className="px-5 py-5">
-            <p className="text-xs text-[#52615A]">Check-in / Check-out</p>
-            <p className="mt-1 text-base font-semibold text-[#0F3D2E] sm:text-lg">
+          </Reveal>
+          <Reveal delayMs={250} className="px-5 py-5">
+            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Check-in / Check-out</p>
+            <p className="mt-1 text-base font-semibold text-[#0F3D2E] dark:text-[#E8F0EC] sm:text-lg">
               {formatTime12h(settings.defaultCheckInTime)} / {formatTime12h(settings.defaultCheckOutTime)}
             </p>
-          </div>
+          </Reveal>
         </div>
       </section>
 
       {/* Units & Availability */}
       {loading ? (
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="h-72 animate-pulse rounded-2xl bg-[#F4F7F5]" />
+        <section className="bg-[#0C261D]/45 px-4 py-16 backdrop-blur-xs sm:px-6 lg:px-8">
+          <div className="mx-auto h-72 max-w-6xl animate-pulse rounded-2xl bg-white/20 dark:bg-[#10261F]/60" />
         </section>
       ) : (
         <UnitShowcase units={units} onBookUnit={(unitId) => openBooking(unitId)} />
       )}
 
       {/* Amenities & Grounds */}
-      <section id="amenities" className="border-y border-[#DDE3DF] bg-[#0F3D2E] py-16 text-white md:py-24">
+      <section id="amenities" className="border-y border-[#DDE3DF] bg-[#0F3D2E] py-16 text-white dark:border-[#1E3A30] dark:bg-[#0B281E] md:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-stretch">
-            <div className="lg:col-span-6">
-              <div className="h-full overflow-hidden rounded-2xl">
+            <Reveal className="lg:col-span-6">
+              <div className="group h-full overflow-hidden rounded-2xl">
                 <SafeImage
                   src={COURTYARD_IMG}
                   alt="Peaceful garden courtyard at Sondeep Air BnB Nyeri"
-                  className="h-72 w-full object-cover lg:h-full"
+                  className="h-72 w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] lg:h-full"
                 />
               </div>
-            </div>
-            <div className="flex flex-col justify-center lg:col-span-6">
+            </Reveal>
+            <Reveal delayMs={120} className="flex flex-col justify-center lg:col-span-6">
               <p className="text-xs font-semibold tracking-wider text-[#E5C773]">
                 Comfort & Security
               </p>
@@ -289,32 +327,39 @@ export default function App() {
                     title: 'Instant Reference',
                     desc: 'Guaranteed non-overlapping dates with instant booking confirmation.',
                   },
-                ].map((item) => {
+                ].map((item, idx) => {
                   const Icon = item.icon;
                   return (
-                    <div key={item.title} className="flex items-start gap-3">
+                    <Reveal key={item.title} delayMs={140 + idx * 55} className="flex items-start gap-3">
                       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#E5C773]" strokeWidth={1.7} />
                       <div>
                         <h3 className="text-sm font-semibold text-white">{item.title}</h3>
                         <p className="mt-0.5 text-xs leading-relaxed text-white/75">{item.desc}</p>
                       </div>
-                    </div>
+                    </Reveal>
                   );
                 })}
               </div>
-            </div>
+            </Reveal>
           </div>
         </div>
       </section>
+
+      {/* Photo Gallery & Lightbox */}
+      <PhotoGallery units={units} />
+
+      {/* Guest Reviews & Ratings */}
+      <GuestReviews units={units} />
 
       {/* Location & Contact Map */}
       <LocationMap settings={settings} />
 
       {/* Booking Lookup & Cancellation Request */}
       <LookupSection settings={settings} onOpenReceipt={(b) => setReceiptBooking(b)} />
+      </main>
 
       {/* Quiet Footer */}
-      <footer className="bg-[#092119] py-12 text-white">
+      <footer className="relative z-10 bg-[#092119] py-12 text-white dark:border-t dark:border-[#1E3A30] dark:bg-[#050E0B]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 border-b border-white/10 pb-8 md:grid-cols-3">
             <div>
@@ -332,6 +377,12 @@ export default function App() {
                 </a>
                 <a href="#amenities" className="hover:text-white">
                   Amenities
+                </a>
+                <a href="#gallery" className="hover:text-white">
+                  Photo Gallery
+                </a>
+                <a href="#reviews" className="hover:text-white">
+                  Guest Reviews
                 </a>
                 <a href="#location" className="hover:text-white">
                   Location Map

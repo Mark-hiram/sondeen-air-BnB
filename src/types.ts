@@ -203,3 +203,19 @@ export interface DashboardSummary {
   smsConfigured: boolean;
   emailConfigured: boolean;
 }
+
+export interface GuestReview {
+  id: number;
+  guestName: string;
+  unitName: string;
+  rating: number;
+  comment: string;
+  stayLabel: string;
+  createdAt: string;
+}
+
+export interface ReviewsSummary {
+  reviews: GuestReview[];
+  averageRating: number;
+  totalCount: number;
+}

@@ -163,3 +163,13 @@ export const notificationsLog = pgTable('notifications_log', {
   providerNote: text('provider_note'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const guestReviews = pgTable('guest_reviews', {
+  id: serial('id').primaryKey(),
+  guestName: text('guest_name').notNull(),
+  unitName: text('unit_name').notNull().default('Bedsitter'),
+  rating: integer('rating').notNull(),
+  comment: text('comment').notNull(),
+  stayLabel: text('stay_label').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});

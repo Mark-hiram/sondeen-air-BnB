@@ -97,26 +97,26 @@ export function bookingStatusTone(status: string): string {
   switch (status) {
     case 'confirmed':
     case 'checked_in':
-      return 'text-[#0F3D2E] bg-[#E8F0EC]';
+      return 'text-[#0F3D2E] bg-[#E8F0EC] dark:text-[#A7E3C6] dark:bg-[#133529]';
     case 'pending_payment':
-      return 'text-[#8D6B1D] bg-[#F9F2DF]';
+      return 'text-[#8D6B1D] bg-[#F9F2DF] dark:text-[#F1D58A] dark:bg-[#3A2E11]';
     case 'cancelled':
     case 'expired':
-      return 'text-[#991B1B] bg-[#FEE2E2]';
+      return 'text-[#991B1B] bg-[#FEE2E2] dark:text-[#FCA5A5] dark:bg-[#3B1515]';
     default:
-      return 'text-[#52615A] bg-[#F4F7F5]';
+      return 'text-[#52615A] bg-[#F4F7F5] dark:text-[#A7B8B0] dark:bg-[#142B23]';
   }
 }
 
 export function paymentStatusTone(status: string): string {
   switch (status) {
     case 'paid':
-      return 'text-[#0F3D2E] bg-[#E8F0EC]';
+      return 'text-[#0F3D2E] bg-[#E8F0EC] dark:text-[#A7E3C6] dark:bg-[#133529]';
     case 'pending':
-      return 'text-[#8D6B1D] bg-[#F9F2DF]';
+      return 'text-[#8D6B1D] bg-[#F9F2DF] dark:text-[#F1D58A] dark:bg-[#3A2E11]';
     case 'refunded':
-      return 'text-[#52615A] bg-[#F4F7F5]';
+      return 'text-[#52615A] bg-[#F4F7F5] dark:text-[#A7B8B0] dark:bg-[#142B23]';
     default:
-      return 'text-[#52615A] bg-[#F4F7F5]';
+      return 'text-[#52615A] bg-[#F4F7F5] dark:text-[#A7B8B0] dark:bg-[#142B23]';
   }
 }

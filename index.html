@@ -13,8 +13,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('sondeep-theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#081410');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-white text-[#18241E] antialiased selection:bg-[#C69C3A]/25 selection:text-[#0F3D2E]">
+  <body class="bg-white text-[#18241E] antialiased transition-colors duration-200 selection:bg-[#C69C3A]/25 selection:text-[#0F3D2E] dark:bg-[#081410] dark:text-[#E8F0EC] dark:selection:bg-[#C69C3A]/35 dark:selection:text-[#F9F2DF]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
