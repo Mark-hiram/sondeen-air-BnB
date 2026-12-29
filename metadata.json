@@ -1,0 +1,6 @@
+{
+  "name": "Sondeep Air BnB",
+  "description": "Booking and property management system for Sondeep Air BnB in Kimathi, Nyeri, Kenya — Your comfortable home away from home.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

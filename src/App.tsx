@@ -1,0 +1,400 @@
+import { useEffect, useState } from 'react';
+import {
+  Car,
+  CheckCircle2,
+  Clock,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  Tv,
+  Wifi,
+} from 'lucide-react';
+import type { BookingRecord, PropertySettings, Unit } from './types';
+import { formatKes, formatTime12h, toTelHref, toWhatsAppHref } from './lib/format';
+import { GuestHeader } from './components/GuestHeader';
+import { SafeImage } from './components/SafeImage';
+import { UnitShowcase } from './components/UnitShowcase';
+import { LocationMap } from './components/LocationMap';
+import { LookupSection } from './components/LookupSection';
+import { BookingModal } from './components/BookingModal';
+import { ReceiptModal } from './components/ReceiptModal';
+import { AdminApp } from './components/AdminApp';
+
+const HERO_IMG = '/src/assets/images/sondeep_hero_1798559011467.jpg';
+const COURTYARD_IMG = '/src/assets/images/nyeri_garden_courtyard_1798559010954.jpg';
+
+const FALLBACK_SETTINGS: PropertySettings = {
+  id: 1,
+  propertyName: 'Sondeep Air BnB',
+  tagline: 'Your comfortable home away from home.',
+  locationLabel: 'Kimathi, Nyeri, Kenya — Near the Seminary',
+  primaryPhone: '0727 774 419',
+  secondaryPhone: '0115 868 897',
+  defaultCheckInTime: '14:00',
+  defaultCheckOutTime: '10:00',
+  freeCancellationHours: 24,
+  weekendDays: [5, 6],
+  mapLat: -0.4083,
+  mapLng: 36.9176,
+  directionsNote:
+    'Located in Kimathi, Nyeri, near the Seminary. Quiet gated compound with on-site parking. Call or WhatsApp upon arrival for swift check-in.',
+};
+
+export default function App() {
+  const [view, setView] = useState<'guest' | 'admin'>('guest');
+  const [settings, setSettings] = useState<PropertySettings>(FALLBACK_SETTINGS);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [bookingModalUnitId, setBookingModalUnitId] = useState<number | null>(null);
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [receiptBooking, setReceiptBooking] = useState<BookingRecord | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  const loadProperty = async () => {
+    try {
+      const res = await fetch('/api/public/property');
+      if (!res.ok) throw new Error('Could not load property data.');
+      const data = await res.json();
+      setSettings(data.settings ?? FALLBACK_SETTINGS);
+      setUnits(data.units ?? []);
+      setLoadError('');
+    } catch {
+      setLoadError('Unable to load live availability right now. Please refresh or call us directly.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadProperty();
+    const onQuota = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
+
+  const openBooking = (unitId?: number) => {
+    setBookingModalUnitId(unitId ?? units[0]?.id ?? null);
+    setBookingModalOpen(true);
+  };
+
+  const quotaBanner = mapsQuotaExceeded && (
+    <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+      <span>
+        Google Maps Platform quota reached. If you are the app owner, visit{' '}
+        <a
+          href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline font-semibold text-amber-950 hover:text-amber-800"
+        >
+          maps developer site
+        </a>{' '}
+        for instructions to update your account.
+      </span>
+    </div>
+  );
+
+  if (view === 'admin') {
+    return (
+      <>
+        {quotaBanner}
+        <AdminApp
+          onBackToGuest={() => setView('guest')}
+          onOpenReceipt={(b) => setReceiptBooking(b)}
+          onPublicDataChanged={loadProperty}
+        />
+        {receiptBooking && (
+          <ReceiptModal
+            booking={receiptBooking}
+            settings={settings}
+            onClose={() => setReceiptBooking(null)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const lowestRate =
+    units.length > 0 ? Math.min(...units.map((u) => u.baseRateKes)) : 2000;
+  const highestRate =
+    units.length > 0 ? Math.max(...units.map((u) => u.baseRateKes)) : 6000;
+
+  return (
+    <div id="top" className="min-h-screen bg-white text-[#18241E]">
+      {quotaBanner}
+      <GuestHeader
+        propertyName={settings.propertyName}
+        onBookNow={() => openBooking()}
+        onOpenAdmin={() => setView('admin')}
+      />
+
+      {loadError && (
+        <div className="bg-[#FEE2E2] px-4 py-2.5 text-center text-xs text-[#991B1B]">
+          {loadError}
+        </div>
+      )}
+
+      {/* Hero Section */}
+      <section className="relative overflow-hidden bg-[#0F3D2E]">
+        <div className="absolute inset-0">
+          <SafeImage
+            src={HERO_IMG}
+            alt="Sondeep Air BnB residence in Kimathi, Nyeri"
+            loading="eager"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#092119]/92 via-[#0F3D2E]/65 to-[#092119]/40" />
+        </div>
+
+        <div className="relative mx-auto flex min-h-[520px] max-w-6xl flex-col justify-end px-4 py-16 sm:px-6 md:min-h-[600px] md:py-24 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold tracking-wider text-[#E5C773]">
+              Kimathi, Nyeri · Near the Seminary
+            </p>
+            <h1 className="mt-3 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl md:text-6xl">
+              {settings.tagline}
+            </h1>
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-base">
+              Clean, quiet furnished stays in the heart of Nyeri. Book online with no deposit required and pay comfortably on arrival.
+            </p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => openBooking()}
+                className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#C69C3A] px-7 py-3 text-sm font-semibold text-[#0A291F] transition-colors hover:bg-[#D8B55B] whitespace-nowrap"
+              >
+                Check Dates & Book
+              </button>
+              <div className="flex gap-2.5">
+                <a
+                  href={toTelHref(settings.primaryPhone)}
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 whitespace-nowrap sm:flex-none"
+                >
+                  <Phone className="h-4 w-4 shrink-0" />
+                  <span className="tabular-nums">{settings.primaryPhone}</span>
+                </a>
+                <a
+                  href={toWhatsAppHref(
+                    settings.primaryPhone,
+                    'Hello Sondeep Air BnB, I would like to book a stay.',
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20 whitespace-nowrap"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Full-width 4-column key facts strip */}
+      <section className="border-b border-[#DDE3DF] bg-[#F7F8F6]">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y divide-[#DDE3DF] sm:divide-y-0 lg:grid-cols-4">
+          <div className="px-5 py-5">
+            <p className="text-xs text-[#52615A]">Nightly Rates</p>
+            <p className="mt-1 font-mono text-base font-semibold text-[#0F3D2E] tabular-nums sm:text-lg">
+              {formatKes(lowestRate)} – {formatKes(highestRate)}
+            </p>
+          </div>
+          <div className="px-5 py-5">
+            <p className="text-xs text-[#52615A]">Deposit Policy</p>
+            <p className="mt-1 text-base font-semibold text-[#0F3D2E] sm:text-lg">
+              Pay on arrival
+            </p>
+          </div>
+          <div className="px-5 py-5">
+            <p className="text-xs text-[#52615A]">Cancellation</p>
+            <p className="mt-1 text-base font-semibold text-[#0F3D2E] sm:text-lg">
+              Free ({settings.freeCancellationHours}h notice)
+            </p>
+          </div>
+          <div className="px-5 py-5">
+            <p className="text-xs text-[#52615A]">Check-in / Check-out</p>
+            <p className="mt-1 text-base font-semibold text-[#0F3D2E] sm:text-lg">
+              {formatTime12h(settings.defaultCheckInTime)} / {formatTime12h(settings.defaultCheckOutTime)}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Units & Availability */}
+      {loading ? (
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="h-72 animate-pulse rounded-2xl bg-[#F4F7F5]" />
+        </section>
+      ) : (
+        <UnitShowcase units={units} onBookUnit={(unitId) => openBooking(unitId)} />
+      )}
+
+      {/* Amenities & Grounds */}
+      <section id="amenities" className="border-y border-[#DDE3DF] bg-[#0F3D2E] py-16 text-white md:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-12 lg:items-stretch">
+            <div className="lg:col-span-6">
+              <div className="h-full overflow-hidden rounded-2xl">
+                <SafeImage
+                  src={COURTYARD_IMG}
+                  alt="Peaceful garden courtyard at Sondeep Air BnB Nyeri"
+                  className="h-72 w-full object-cover lg:h-full"
+                />
+              </div>
+            </div>
+            <div className="flex flex-col justify-center lg:col-span-6">
+              <p className="text-xs font-semibold tracking-wider text-[#E5C773]">
+                Comfort & Security
+              </p>
+              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-white md:text-4xl">
+                Thoughtful essentials for restful Nyeri stays
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-white/80">
+                Whether you are visiting family, attending graduation at Dedan Kimathi University, stopping by the Seminary, or working remotely, everything is kept spotless and reliable.
+              </p>
+
+              <div className="mt-8 grid gap-5 sm:grid-cols-2">
+                {[
+                  {
+                    icon: Wifi,
+                    title: 'Reliable Wi-Fi',
+                    desc: 'Stay connected for work calls, streaming, and travel plans.',
+                  },
+                  {
+                    icon: Car,
+                    title: 'Gated Parking',
+                    desc: 'Safe compound parking inside a calm residential neighborhood.',
+                  },
+                  {
+                    icon: Clock,
+                    title: 'Flexible Timing',
+                    desc: 'Standard schedule with host-adjustable check-in and check-out.',
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: 'Direct Local Care',
+                    desc: 'On-call assistance via call or WhatsApp throughout your stay.',
+                  },
+                  {
+                    icon: Tv,
+                    title: 'Relaxing Interiors',
+                    desc: 'Smart TV, crisp cotton bedding, and hot showers ready daily.',
+                  },
+                  {
+                    icon: CheckCircle2,
+                    title: 'Instant Reference',
+                    desc: 'Guaranteed non-overlapping dates with instant booking confirmation.',
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={item.title} className="flex items-start gap-3">
+                      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#E5C773]" strokeWidth={1.7} />
+                      <div>
+                        <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-white/75">{item.desc}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Location & Contact Map */}
+      <LocationMap settings={settings} />
+
+      {/* Booking Lookup & Cancellation Request */}
+      <LookupSection settings={settings} onOpenReceipt={(b) => setReceiptBooking(b)} />
+
+      {/* Quiet Footer */}
+      <footer className="bg-[#092119] py-12 text-white">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-8 border-b border-white/10 pb-8 md:grid-cols-3">
+            <div>
+              <div className="font-display text-2xl font-bold text-white">
+                {settings.propertyName}
+              </div>
+              <p className="mt-2 text-xs text-white/75">{settings.tagline}</p>
+              <p className="mt-1 text-xs text-white/60">{settings.locationLabel}</p>
+            </div>
+            <div className="text-xs">
+              <p className="font-semibold text-[#E5C773]">Quick Links</p>
+              <div className="mt-3 flex flex-col gap-2 text-white/80">
+                <a href="#units" className="hover:text-white">
+                  Units & Rates
+                </a>
+                <a href="#amenities" className="hover:text-white">
+                  Amenities
+                </a>
+                <a href="#location" className="hover:text-white">
+                  Location Map
+                </a>
+                <a href="#lookup" className="hover:text-white">
+                  My Booking / Cancel
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setView('admin')}
+                  className="text-left hover:text-white"
+                >
+                  Staff Admin Login
+                </button>
+              </div>
+            </div>
+            <div className="text-xs">
+              <p className="font-semibold text-[#E5C773]">Call or WhatsApp</p>
+              <div className="mt-3 space-y-2 tabular-nums text-white/85">
+                <a href={toTelHref(settings.primaryPhone)} className="block hover:text-white">
+                  {settings.primaryPhone}
+                </a>
+                <a href={toTelHref(settings.secondaryPhone)} className="block hover:text-white">
+                  {settings.secondaryPhone}
+                </a>
+                <a
+                  href={toWhatsAppHref(
+                    settings.secondaryPhone,
+                    'Hello Sondeep Air BnB, I would like to ask about room availability.',
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 pt-1 text-[#E5C773] hover:underline"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>Chat on WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          </div>
+          <p className="mt-6 text-xs text-white/50">
+            © {new Date().getFullYear()} {settings.propertyName}. Kimathi, Nyeri, Kenya.
+          </p>
+        </div>
+      </footer>
+
+      {bookingModalOpen && units.length > 0 && (
+        <BookingModal
+          units={units}
+          settings={settings}
+          initialUnitId={bookingModalUnitId ?? undefined}
+          onClose={() => setBookingModalOpen(false)}
+          onOpenReceipt={(b) => setReceiptBooking(b)}
+        />
+      )}
+
+      {receiptBooking && (
+        <ReceiptModal
+          booking={receiptBooking}
+          settings={settings}
+          onClose={() => setReceiptBooking(null)}
+        />
+      )}
+    </div>
+  );
+}
