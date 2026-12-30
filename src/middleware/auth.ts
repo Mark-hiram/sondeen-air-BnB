@@ -58,10 +58,13 @@ export const requireStaff = async (
 
     const uid = req.user.uid;
     const email = (req.user.email ?? '').trim().toLowerCase();
+    const emailVerified = req.user.email_verified === true;
     const displayName = (req.user.name as string | undefined)?.trim() || email.split('@')[0] || 'Staff';
 
-    if (!email) {
-      res.status(403).json({ error: 'A verified email address is required for staff access.' });
+    if (!email || !emailVerified) {
+      res.status(403).json({
+        error: 'A verified email address is required for staff access. Please verify your email and sign in again.',
+      });
       return;
     }
 
@@ -85,16 +88,12 @@ export const requireStaff = async (
       }
     }
 
-    // 3. Configured OWNER_EMAIL or first-run owner claim when no staff exist yet
+    // 3. Strictly only OWNER_EMAIL gets automatic owner access; everyone else must be invited.
     if (!member) {
       const configuredOwner = (process.env['OWNER_EMAIL'] ?? '').trim().toLowerCase();
-      const [countRow] = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(staffUsers);
-      const isFirstUser = Number(countRow?.count ?? 0) === 0;
       const matchesConfiguredOwner = configuredOwner.length > 0 && email === configuredOwner;
 
-      if (matchesConfiguredOwner || isFirstUser) {
+      if (matchesConfiguredOwner) {
         const [created] = await db
           .insert(staffUsers)
           .values({

@@ -9,6 +9,8 @@ interface AdminSettingsProps {
   integrations: {
     smsConfigured: boolean;
     emailConfigured: boolean;
+    mpesaConfigured?: boolean;
+    mpesaEnv?: 'sandbox' | 'production';
   };
   onRefresh: () => Promise<void>;
 }
@@ -279,6 +281,18 @@ export function AdminSettings({ settings, role, integrations, onRefresh }: Admin
                   }
                 >
                   {integrations.emailConfigured ? 'Connected' : 'Awaiting env keys'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span>M-Pesa Daraja ({integrations.mpesaEnv ?? 'sandbox'})</span>
+                <span
+                  className={
+                    integrations.mpesaConfigured
+                      ? 'font-semibold text-[#0F3D2E]'
+                      : 'text-[#8D6B1D]'
+                  }
+                >
+                  {integrations.mpesaConfigured ? 'Connected' : 'Awaiting env keys'}
                 </span>
               </div>
             </div>

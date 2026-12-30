@@ -61,10 +61,25 @@ export function addDaysIso(iso: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+export function formatDateTimeEat(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '—';
+  return (
+    new Intl.DateTimeFormat('en-KE', {
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'Africa/Nairobi',
+    }).format(dt) + ' EAT'
+  );
+}
+
 export function formatBookingStatusLabel(status: string): string {
   switch (status) {
     case 'pending_payment':
-      return 'Held (15 min)';
+      return 'Pending (2-hr hold)';
     case 'confirmed':
       return 'Confirmed';
     case 'checked_in':
@@ -85,11 +100,11 @@ export function formatPaymentStatusLabel(status: string): string {
     case 'paid':
       return 'Paid';
     case 'pending':
-      return 'Pending';
+      return 'Payment pending';
     case 'refunded':
       return 'Refunded';
     default:
-      return 'Pay on arrival';
+      return 'Unpaid';
   }
 }
 

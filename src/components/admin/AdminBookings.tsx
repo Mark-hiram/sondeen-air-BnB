@@ -15,6 +15,7 @@ import {
   addDaysIso,
   bookingStatusTone,
   formatBookingStatusLabel,
+  formatDateTimeEat,
   formatKes,
   formatPaymentStatusLabel,
   formatPhoneDisplay,
@@ -386,6 +387,11 @@ export function AdminBookings({
                       <span className={`rounded px-2 py-0.5 font-medium ${paymentStatusTone(b.paymentStatus)}`}>
                         {formatPaymentStatusLabel(b.paymentStatus)}
                       </span>
+                      {b.status === 'pending_payment' && b.holdExpiresAt && (
+                        <span className="text-[11px] font-medium text-[#8D6B1D]">
+                          Expires {formatDateTimeEat(b.holdExpiresAt)}
+                        </span>
+                      )}
                       {b.cancellationStatus === 'requested' && (
                         <span className="text-[11px] font-medium text-[#991B1B]">
                           Cancel requested
@@ -418,6 +424,16 @@ export function AdminBookings({
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DDE3DF] text-[#0F3D2E] hover:bg-[#E8F0EC]"
                         >
                           <Wallet className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {b.status === 'pending_payment' && (
+                        <button
+                          type="button"
+                          title="Approve & confirm booking"
+                          onClick={() => void handleQuickStatus(b, 'confirmed')}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#0F3D2E] bg-[#E8F0EC] text-[#0F3D2E] hover:bg-[#0F3D2E] hover:text-white"
+                        >
+                          <Check className="h-3.5 w-3.5" />
                         </button>
                       )}
                       {b.status === 'confirmed' && (

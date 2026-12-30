@@ -23,6 +23,7 @@ import { Reveal } from './components/Reveal';
 import { PhotoGallery } from './components/PhotoGallery';
 import { GuestReviews } from './components/GuestReviews';
 import { FaqSection } from './components/FaqSection';
+import { SeasonalBanner } from './components/SeasonalBanner';
 
 const HERO_IMG = '/src/assets/images/sondeep_hero_1798559011467.jpg';
 const COURTYARD_IMG = '/src/assets/images/nyeri_garden_courtyard_1798559010954.jpg';
@@ -56,6 +57,8 @@ export default function App() {
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [receiptBooking, setReceiptBooking] = useState<BookingRecord | null>(null);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+  const [mpesaConfigured, setMpesaConfigured] = useState(false);
+  const [mpesaEnv, setMpesaEnv] = useState<'sandbox' | 'production'>('sandbox');
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('sondeep-theme') === 'dark';
@@ -85,6 +88,8 @@ export default function App() {
       const data = await res.json();
       setSettings(data.settings ?? FALLBACK_SETTINGS);
       setUnits(data.units ?? []);
+      setMpesaConfigured(Boolean(data.mpesaConfigured));
+      setMpesaEnv(data.mpesaEnv === 'production' ? 'production' : 'sandbox');
       setLoadError('');
     } catch {
       setLoadError('Unable to load live availability right now. Please refresh or call us directly.');
@@ -175,6 +180,11 @@ export default function App() {
       )}
 
       <main className="relative z-10">
+      <SeasonalBanner
+        settings={settings}
+        lowestNightlyRate={lowestRate}
+        onBookNow={() => openBooking()}
+      />
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-[#0F3D2E] dark:bg-[#050E0B]">
         <div className="absolute inset-0">
@@ -196,7 +206,7 @@ export default function App() {
               {settings.tagline}
             </h1>
             <p className="animate-rise-in animate-delay-320 mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-base">
-              Clean, quiet furnished stays in the heart of Nyeri. Book online with no deposit required and pay comfortably on arrival.
+              Clean, quiet furnished stays in the heart of Nyeri. Request online to hold your dates for 2 hours while we confirm your booking or verify payment.
             </p>
 
             <div className="animate-rise-in animate-delay-440 mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -243,9 +253,9 @@ export default function App() {
             </p>
           </Reveal>
           <Reveal delayMs={110} className="px-5 py-5">
-            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Deposit Policy</p>
+            <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Reservation Hold</p>
             <p className="mt-1 text-base font-semibold text-[#0F3D2E] dark:text-[#E8F0EC] sm:text-lg">
-              Pay on arrival
+              {mpesaConfigured ? '2-hr hold / M-Pesa' : '2-hour hold'}
             </p>
           </Reveal>
           <Reveal delayMs={180} className="px-5 py-5">
@@ -326,7 +336,7 @@ export default function App() {
                   {
                     icon: CheckCircle2,
                     title: 'Instant Reference',
-                    desc: 'Guaranteed non-overlapping dates with instant booking confirmation.',
+                    desc: 'Guaranteed non-overlapping dates with a 2-hour reservation hold.',
                   },
                 ].map((item, idx) => {
                   const Icon = item.icon;
@@ -359,7 +369,12 @@ export default function App() {
       <LocationMap settings={settings} />
 
       {/* Booking Lookup & Cancellation Request */}
-      <LookupSection settings={settings} onOpenReceipt={(b) => setReceiptBooking(b)} />
+      <LookupSection
+        settings={settings}
+        mpesaConfigured={mpesaConfigured}
+        mpesaEnv={mpesaEnv}
+        onOpenReceipt={(b) => setReceiptBooking(b)}
+      />
       </main>
 
       {/* Quiet Footer */}
@@ -441,6 +456,8 @@ export default function App() {
           units={units}
           settings={settings}
           initialUnitId={bookingModalUnitId ?? undefined}
+          mpesaConfigured={mpesaConfigured}
+          mpesaEnv={mpesaEnv}
           onClose={() => setBookingModalOpen(false)}
           onOpenReceipt={(b) => setReceiptBooking(b)}
         />

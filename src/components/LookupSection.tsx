@@ -4,6 +4,7 @@ import type { BookingRecord, PropertySettings } from '../types';
 import {
   bookingStatusTone,
   formatBookingStatusLabel,
+  formatDateTimeEat,
   formatKes,
   formatPaymentStatusLabel,
   formatShortDate,
@@ -11,13 +12,21 @@ import {
   paymentStatusTone,
 } from '../lib/format';
 import { Reveal } from './Reveal';
+import { MpesaPayPanel } from './MpesaPayPanel';
 
 interface LookupSectionProps {
   settings: PropertySettings;
+  mpesaConfigured?: boolean;
+  mpesaEnv?: 'sandbox' | 'production';
   onOpenReceipt: (booking: BookingRecord) => void;
 }
 
-export function LookupSection({ settings, onOpenReceipt }: LookupSectionProps) {
+export function LookupSection({
+  settings,
+  mpesaConfigured = false,
+  mpesaEnv = 'sandbox',
+  onOpenReceipt,
+}: LookupSectionProps) {
   const [reference, setReference] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -104,7 +113,7 @@ export function LookupSection({ settings, onOpenReceipt }: LookupSectionProps) {
                 required
                 value={reference}
                 onChange={(e) => setReference(e.target.value.toUpperCase())}
-                placeholder="SDB-2026-XXXX"
+                placeholder="SDB-2026-XXXXXXXXXX"
                 className="h-11 w-full rounded-lg border border-[#DDE3DF] bg-white px-3 font-mono text-sm uppercase focus:border-[#0F3D2E] focus:outline-none dark:border-[#24463A] dark:bg-[#081410] dark:text-[#E8F0EC] dark:placeholder:text-[#5F756B] dark:focus:border-[#C69C3A]"
               />
             </div>
@@ -186,6 +195,22 @@ export function LookupSection({ settings, onOpenReceipt }: LookupSectionProps) {
                 </p>
               </div>
             </div>
+
+            {booking.status === 'pending_payment' && (
+              <div className="mt-4 rounded-xl border border-[#8D6B1D]/30 bg-[#F9F2DF] p-3 text-xs text-[#8D6B1D] dark:border-[#C69C3A]/40 dark:bg-[#3A2E11]/60 dark:text-[#F1D58A]">
+                This reservation is on a temporary hold until{' '}
+                <strong className="font-semibold">{formatDateTimeEat(booking.holdExpiresAt)}</strong>.
+                It becomes confirmed once approved by our host or once payment is verified.
+              </div>
+            )}
+
+            <MpesaPayPanel
+              booking={booking}
+              bookingPhone={phone.trim() || booking.guestPhone}
+              mpesaConfigured={mpesaConfigured}
+              mpesaEnv={mpesaEnv}
+              onBookingUpdated={(updated) => setBooking(updated)}
+            />
 
             {cancelFeedback && (
               <div className="mt-4 rounded-xl bg-[#E8F0EC] p-3 text-xs text-[#0F3D2E] dark:bg-[#133529] dark:text-[#A7E3C6]">

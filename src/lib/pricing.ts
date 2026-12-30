@@ -3,6 +3,11 @@ import type { NightlyBreakdownItem } from '../types.ts';
 
 export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const BOOKING_HOLD_MS = 2 * 60 * 60 * 1000;
+
+export function computeHoldExpiry(fromMs: number = Date.now()): Date {
+  return new Date(fromMs + BOOKING_HOLD_MS);
+}
 
 export function isValidIsoDate(value: string): boolean {
   if (!ISO_DATE_RE.test(value)) return false;
@@ -56,7 +61,7 @@ export function generateBookingReference(): string {
   const year = getNairobiTodayIso().slice(0, 4);
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 10; i++) {
     suffix += chars[crypto.randomInt(0, chars.length)];
   }
   return `SDB-${year}-${suffix}`;

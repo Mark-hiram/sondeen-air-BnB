@@ -99,8 +99,10 @@ export function GuestReviews({ units }: GuestReviewsProps) {
       setComment('');
       setFormOpen(false);
       setSelectedRating('all');
-      setSuccessMessage('Thank you for sharing your stay experience at Sondeep Air BnB.');
-      await fetchReviews();
+      setSuccessMessage(
+        data.message ||
+          'Thank you! Your review has been submitted and will appear once approved by our team.',
+      );
     } catch {
       setFormError('Network error while submitting your review. Please try again.');
     } finally {
@@ -220,7 +222,7 @@ export function GuestReviews({ units }: GuestReviewsProps) {
                 Share your stay experience
               </h3>
               <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">
-                Your feedback helps future guests know what to expect at Sondeep Air BnB.
+                Reviews are published after quick approval by our team to keep guest feedback authentic.
               </p>
             </div>
 
@@ -368,7 +370,7 @@ export function GuestReviews({ units }: GuestReviewsProps) {
                 disabled={submitting}
                 className="min-h-[42px] rounded-lg bg-[#0F3D2E] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#14523E] disabled:opacity-60 dark:bg-[#C69C3A] dark:text-[#0A291F] dark:hover:bg-[#D8B55B]"
               >
-                {submitting ? 'Submitting...' : 'Publish Review'}
+                {submitting ? 'Submitting...' : 'Submit Review'}
               </button>
             </div>
           </form>

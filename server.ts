@@ -19,6 +19,7 @@ import {
 } from './src/db/schema.ts';
 import {
   ACTIVE_BOOKING_STATUSES,
+  acquireUnitBookingLock,
   checkRangeConflict,
   ensureSeedData,
   expireOverdueHolds,
@@ -36,6 +37,7 @@ import {
   TIME_RE,
   addDaysIso,
   calculateNightlyBreakdown,
+  computeHoldExpiry,
   formatKes,
   generateBookingReference,
   getNairobiTodayIso,
@@ -51,17 +53,69 @@ import {
   isSmsConfigured,
 } from './src/lib/notifications.ts';
 import { requireAuth, requireOwner, requireStaff, type AuthRequest } from './src/middleware/auth.ts';
+import { createRateLimiter } from './src/middleware/rateLimit.ts';
+import {
+  extendHoldForPaymentInProgress,
+  getMpesaEnv,
+  initiateStkPush,
+  isMpesaConfigured,
+  verifyCallbackSecret,
+} from './src/lib/mpesa.ts';
+import { processMpesaStkCallback } from './src/lib/mpesaCallback.ts';
 import type { GuestSummary } from './src/types.ts';
 
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '5mb' }));
 
+class RangeConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RangeConflictError';
+  }
+}
+
 // Periodic hold expiry sweep (non-blocking, no retry loop)
 const holdSweepTimer = setInterval(() => {
   void expireOverdueHolds();
 }, 60 * 1000);
 holdSweepTimer.unref?.();
+
+// Rate limiters for public write and lookup endpoints
+const publicBookingLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 8,
+  keyPrefix: 'pub-book',
+  message: 'Too many booking attempts from this connection. Please wait 15 minutes or call us to reserve.',
+});
+
+const publicLookupLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyPrefix: 'pub-lookup',
+  message: 'Too many booking lookups. Please wait a few minutes and try again.',
+});
+
+const publicCancelLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 8,
+  keyPrefix: 'pub-cancel',
+  message: 'Too many cancellation requests. Please wait a few minutes or call our host directly.',
+});
+
+const publicReviewLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  keyPrefix: 'pub-review',
+  message: 'You have submitted several reviews recently. Please try again later.',
+});
+
+const publicMpesaLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: 'pub-mpesa',
+  message: 'Too many M-Pesa payment requests. Please wait a few minutes and try again.',
+});
 
 // Validation schemas
 const quoteSchema = z.object({
@@ -236,6 +290,8 @@ app.get('/api/public/property', async (_req: Request, res: Response) => {
       settings,
       units: unitList,
       seasonalRates: upcomingRates,
+      mpesaConfigured: isMpesaConfigured(),
+      mpesaEnv: getMpesaEnv(),
     });
   } catch (error) {
     console.error('Failed to load property data:', error);
@@ -334,7 +390,7 @@ app.post('/api/public/quote', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/public/bookings', async (req: Request, res: Response) => {
+app.post('/api/public/bookings', publicBookingLimiter, async (req: Request, res: Response) => {
   const parsed = publicBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please complete all required booking details accurately.' });
@@ -391,49 +447,59 @@ app.post('/api/public/bookings', async (req: Request, res: Response) => {
       seasonalRates: rateRows,
     });
 
-    const conflict = await checkRangeConflict(input.unitId, input.checkIn, input.checkOut);
-    if (conflict) {
-      res.status(409).json({ error: conflict });
-      return;
-    }
-
     const reference = generateBookingReference();
+    const holdExpiresAt = computeHoldExpiry();
     const freeCancel = isFreeCancellationEligible(
       input.checkIn,
       settings.defaultCheckInTime,
       settings.freeCancellationHours,
     );
 
-    const [created] = await db
-      .insert(bookings)
-      .values({
-        reference,
-        unitId: unitRow.id,
-        guestName: input.guestName,
-        guestPhone: normalizedPhone,
-        guestEmail: input.guestEmail || null,
-        checkIn: input.checkIn,
-        checkOut: input.checkOut,
-        nights: calc.nights,
-        customCheckInTime: settings.defaultCheckInTime,
-        customCheckOutTime: settings.defaultCheckOutTime,
-        guestCount: input.guestCount,
-        status: 'confirmed',
-        paymentStatus: 'unpaid',
-        paymentMethod: 'pay_on_arrival',
-        nightlyBreakdown: calc.nightlyBreakdown,
-        totalAmountKes: calc.totalAmountKes,
-        holdExpiresAt: null,
-        cancellationFreeEligible: freeCancel,
-        source: 'online',
-        notes: input.notes || null,
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      await acquireUnitBookingLock(tx, unitRow.id);
+      const conflict = await checkRangeConflict(
+        unitRow.id,
+        input.checkIn,
+        input.checkOut,
+        undefined,
+        tx,
+      );
+      if (conflict) {
+        throw new RangeConflictError(conflict);
+      }
+
+      const [row] = await tx
+        .insert(bookings)
+        .values({
+          reference,
+          unitId: unitRow.id,
+          guestName: input.guestName,
+          guestPhone: normalizedPhone,
+          guestEmail: input.guestEmail || null,
+          checkIn: input.checkIn,
+          checkOut: input.checkOut,
+          nights: calc.nights,
+          customCheckInTime: settings.defaultCheckInTime,
+          customCheckOutTime: settings.defaultCheckOutTime,
+          guestCount: input.guestCount,
+          status: 'pending_payment',
+          paymentStatus: 'unpaid',
+          paymentMethod: 'pay_on_arrival',
+          nightlyBreakdown: calc.nightlyBreakdown,
+          totalAmountKes: calc.totalAmountKes,
+          holdExpiresAt,
+          cancellationFreeEligible: freeCancel,
+          source: 'online',
+          notes: input.notes || null,
+        })
+        .returning();
+      return row;
+    });
 
     void dispatchBookingNotification({
       bookingId: created.id,
       reference: created.reference,
-      eventType: 'booking_confirmed',
+      eventType: 'booking_held',
       guestName: created.guestName,
       guestPhone: created.guestPhone,
       guestEmail: created.guestEmail,
@@ -443,15 +509,20 @@ app.post('/api/public/bookings', async (req: Request, res: Response) => {
       checkInTime: created.customCheckInTime,
       checkOutTime: created.customCheckOutTime,
       totalAmountKes: created.totalAmountKes,
-      paymentLabel: 'Pay on arrival',
+      paymentLabel: 'Awaiting staff approval or payment (2-hour hold)',
       primaryPhone: settings.primaryPhone,
       secondaryPhone: settings.secondaryPhone,
+      holdExpiresAt: created.holdExpiresAt ? created.holdExpiresAt.toISOString() : null,
     });
 
     res.status(201).json({
       booking: serializeBookingRow(created, unitRow.name, settings.freeCancellationHours),
     });
   } catch (error) {
+    if (error instanceof RangeConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
     if (isPgErrorCode(error, '23P01')) {
       res.status(409).json({
         error: 'Those dates were just reserved by another guest. Please select different dates.',
@@ -463,7 +534,7 @@ app.post('/api/public/bookings', async (req: Request, res: Response) => {
   }
 });
 
-app.get('/api/public/bookings/lookup', async (req: Request, res: Response) => {
+app.get('/api/public/bookings/lookup', publicLookupLimiter, async (req: Request, res: Response) => {
   const reference = String(req.query['reference'] ?? '').trim().toUpperCase();
   const phoneRaw = String(req.query['phone'] ?? '').trim();
   const normalizedPhone = normalizeKenyanPhone(phoneRaw);
@@ -511,7 +582,7 @@ app.get('/api/public/bookings/lookup', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/public/bookings/cancel-request', async (req: Request, res: Response) => {
+app.post('/api/public/bookings/cancel-request', publicCancelLimiter, async (req: Request, res: Response) => {
   const reference = String(req.body?.reference ?? '').trim().toUpperCase();
   const phoneRaw = String(req.body?.phone ?? '').trim();
   const reason = String(req.body?.reason ?? '').trim().slice(0, 400);
@@ -602,11 +673,219 @@ app.post('/api/public/bookings/cancel-request', async (req: Request, res: Respon
   }
 });
 
+// M-Pesa Daraja STK Push initiation (sandbox-first)
+app.post('/api/public/bookings/:reference/mpesa/stk-push', publicMpesaLimiter, async (req: Request, res: Response) => {
+  if (!isMpesaConfigured()) {
+    res.status(503).json({
+      error: 'M-Pesa STK Push is not configured yet. Please contact the host to confirm payment.',
+    });
+    return;
+  }
+
+  const reference = String(req.params['reference'] ?? '').trim().toUpperCase();
+  const bookingPhone = normalizeKenyanPhone(String(req.body?.bookingPhone ?? req.body?.phone ?? ''));
+  const mpesaPhone = normalizeKenyanPhone(String(req.body?.phone ?? req.body?.bookingPhone ?? ''));
+
+  if (!reference || !bookingPhone || !mpesaPhone) {
+    res.status(400).json({ error: 'Provide your booking reference and a valid Kenyan M-Pesa phone number.' });
+    return;
+  }
+  if (!mpesaPhone.startsWith('254') || mpesaPhone.length !== 12) {
+    res.status(400).json({ error: 'Enter a valid Safaricom M-Pesa number (e.g. 0712 345 678).' });
+    return;
+  }
+
+  try {
+    await expireOverdueHolds();
+    const [row] = await db
+      .select({ booking: bookings, unitName: units.name })
+      .from(bookings)
+      .innerJoin(units, eq(bookings.unitId, units.id))
+      .where(and(eq(bookings.reference, reference), eq(bookings.guestPhone, bookingPhone)))
+      .limit(1);
+
+    if (!row) {
+      res.status(404).json({ error: 'Booking not found for that reference and phone number.' });
+      return;
+    }
+    if (row.booking.status === 'cancelled' || row.booking.status === 'expired') {
+      res.status(400).json({ error: 'This booking is expired or cancelled and cannot be paid.' });
+      return;
+    }
+    if (row.booking.paymentStatus === 'paid') {
+      res.status(400).json({ error: 'This booking is already fully paid.' });
+      return;
+    }
+
+    const paidSumRows = await db
+      .select({ total: sql<number>`COALESCE(SUM(${payments.amountKes}), 0)::int` })
+      .from(payments)
+      .where(and(eq(payments.bookingId, row.booking.id), eq(payments.status, 'verified_paid')));
+    const alreadyPaid = Number(paidSumRows[0]?.total ?? 0);
+    const amountDueKes = Math.max(0, row.booking.totalAmountKes - alreadyPaid);
+    if (amountDueKes <= 0) {
+      res.status(400).json({ error: 'No remaining balance is due for this booking.' });
+      return;
+    }
+
+    const pushResult = await initiateStkPush({
+      phone254: mpesaPhone,
+      amountKes: amountDueKes,
+      accountReference: row.booking.reference,
+      transactionDesc: 'Sondeep Stay',
+    });
+
+    const extendedHold = extendHoldForPaymentInProgress(row.booking.holdExpiresAt);
+    await db.transaction(async (tx) => {
+      await tx.insert(payments).values({
+        bookingId: row.booking.id,
+        amountKes: amountDueKes,
+        method: 'mpesa_stk',
+        status: 'initiated',
+        phoneNumber: mpesaPhone,
+        merchantRequestId: pushResult.merchantRequestId || null,
+        checkoutRequestId: pushResult.checkoutRequestId,
+        resultDesc: 'STK Push sent — awaiting guest PIN & verification',
+      });
+
+      await tx
+        .update(bookings)
+        .set({
+          paymentStatus: row.booking.paymentStatus === 'paid' ? 'paid' : 'pending',
+          holdExpiresAt:
+            row.booking.status === 'pending_payment' ? extendedHold : row.booking.holdExpiresAt,
+          updatedAt: new Date(),
+        })
+        .where(eq(bookings.id, row.booking.id));
+    });
+
+    res.status(201).json({
+      merchantRequestId: pushResult.merchantRequestId,
+      checkoutRequestId: pushResult.checkoutRequestId,
+      amountKes: amountDueKes,
+      holdExpiresAt:
+        row.booking.status === 'pending_payment' ? extendedHold.toISOString() : null,
+      env: getMpesaEnv(),
+      message: pushResult.customerMessage,
+    });
+  } catch (error) {
+    console.error('M-Pesa STK Push error:', error);
+    const message = error instanceof Error ? error.message : 'Unable to send M-Pesa prompt right now.';
+    res.status(502).json({ error: message });
+  }
+});
+
+// Guest payment status polling endpoint
+app.get('/api/public/bookings/:reference/payment-status', publicLookupLimiter, async (req: Request, res: Response) => {
+  const reference = String(req.params['reference'] ?? '').trim().toUpperCase();
+  const normalizedPhone = normalizeKenyanPhone(String(req.query['phone'] ?? ''));
+
+  if (!reference || !normalizedPhone) {
+    res.status(400).json({ error: 'Booking reference and phone number are required.' });
+    return;
+  }
+
+  try {
+    await expireOverdueHolds();
+    const settings = await getSettings();
+    const [row] = await db
+      .select({ booking: bookings, unitName: units.name })
+      .from(bookings)
+      .innerJoin(units, eq(bookings.unitId, units.id))
+      .where(and(eq(bookings.reference, reference), eq(bookings.guestPhone, normalizedPhone)))
+      .limit(1);
+
+    if (!row) {
+      res.status(404).json({ error: 'Booking not found.' });
+      return;
+    }
+
+    const paymentRows = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.bookingId, row.booking.id))
+      .orderBy(desc(payments.createdAt))
+      .limit(5);
+
+    const latestPayment = paymentRows[0] ?? null;
+
+    res.json({
+      booking: serializeBookingRow(row.booking, row.unitName, settings.freeCancellationHours, paymentRows),
+      latestPayment: latestPayment
+        ? {
+            id: latestPayment.id,
+            status: latestPayment.status,
+            amountKes: latestPayment.amountKes,
+            mpesaReceiptNumber: latestPayment.mpesaReceiptNumber,
+            resultDesc: latestPayment.resultDesc,
+            checkoutRequestId: latestPayment.checkoutRequestId,
+          }
+        : null,
+    });
+  } catch (error) {
+    console.error('Payment status poll error:', error);
+    res.status(500).json({ error: 'Unable to check payment status.' });
+  }
+});
+
+// Safaricom Daraja STK Push callback (verified + idempotent)
+app.post('/api/mpesa/callback', async (req: Request, res: Response) => {
+  const token = typeof req.query['token'] === 'string' ? req.query['token'] : undefined;
+  if (!verifyCallbackSecret(token)) {
+    res.status(401).json({ ResultCode: 1, ResultDesc: 'Unauthorized callback' });
+    return;
+  }
+
+  try {
+    const outcome = await processMpesaStkCallback(req.body);
+    if (outcome.kind === 'invalid_payload') {
+      res.status(400).json({ ResultCode: 1, ResultDesc: outcome.reason });
+      return;
+    }
+
+    if (outcome.kind === 'verified_paid') {
+      const settings = await getSettings();
+      const [row] = await db
+        .select({ booking: bookings, unitName: units.name })
+        .from(bookings)
+        .innerJoin(units, eq(bookings.unitId, units.id))
+        .where(eq(bookings.id, outcome.bookingId))
+        .limit(1);
+
+      if (row) {
+        void dispatchBookingNotification({
+          bookingId: row.booking.id,
+          reference: row.booking.reference,
+          eventType: 'payment_received',
+          guestName: row.booking.guestName,
+          guestPhone: row.booking.guestPhone,
+          guestEmail: row.booking.guestEmail,
+          unitName: row.unitName,
+          checkIn: row.booking.checkIn,
+          checkOut: row.booking.checkOut,
+          checkInTime: row.booking.customCheckInTime,
+          checkOutTime: row.booking.customCheckOutTime,
+          totalAmountKes: row.booking.totalAmountKes,
+          paymentLabel: `Paid via M-Pesa (${outcome.receiptNumber})`,
+          primaryPhone: settings.primaryPhone,
+          secondaryPhone: settings.secondaryPhone,
+        });
+      }
+    }
+
+    res.json({ ResultCode: 0, ResultDesc: 'Accepted' });
+  } catch (error) {
+    console.error('M-Pesa callback processing error:', error);
+    res.status(500).json({ ResultCode: 1, ResultDesc: 'Internal callback error' });
+  }
+});
+
 app.get('/api/public/reviews', async (_req: Request, res: Response) => {
   try {
     const rows = await db
       .select()
       .from(guestReviews)
+      .where(eq(guestReviews.isApproved, true))
       .orderBy(desc(guestReviews.createdAt))
       .limit(50);
 
@@ -615,7 +894,8 @@ app.get('/api/public/reviews', async (_req: Request, res: Response) => {
         count: sql<number>`COUNT(*)::int`,
         avg: sql<number>`COALESCE(AVG(${guestReviews.rating}), 0)::float`,
       })
-      .from(guestReviews);
+      .from(guestReviews)
+      .where(eq(guestReviews.isApproved, true));
 
     const totalCount = Number(stats?.count ?? 0);
     const averageRating = totalCount > 0 ? Math.round(Number(stats?.avg ?? 0) * 10) / 10 : 0;
@@ -639,7 +919,7 @@ app.get('/api/public/reviews', async (_req: Request, res: Response) => {
   }
 });
 
-app.post('/api/public/reviews', async (req: Request, res: Response) => {
+app.post('/api/public/reviews', publicReviewLimiter, async (req: Request, res: Response) => {
   const parsed = publicReviewSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -663,10 +943,12 @@ app.post('/api/public/reviews', async (req: Request, res: Response) => {
         rating: parsed.data.rating,
         comment: parsed.data.comment,
         stayLabel: parsed.data.stayLabel?.trim() || defaultStayLabel,
+        isApproved: false,
       })
       .returning();
 
     res.status(201).json({
+      message: 'Thank you! Your review has been submitted and will appear once approved by our team.',
       review: {
         id: created.id,
         guestName: created.guestName,
@@ -674,6 +956,7 @@ app.post('/api/public/reviews', async (req: Request, res: Response) => {
         rating: created.rating,
         comment: created.comment,
         stayLabel: created.stayLabel,
+        isApproved: false,
         createdAt: created.createdAt.toISOString(),
       },
     });
@@ -791,6 +1074,8 @@ app.get('/api/admin/dashboard', requireAuth, requireStaff, async (_req: AuthRequ
       })),
       smsConfigured: isSmsConfigured(),
       emailConfigured: isEmailConfigured(),
+      mpesaConfigured: isMpesaConfigured(),
+      mpesaEnv: getMpesaEnv(),
     });
   } catch (error) {
     console.error('Admin dashboard error:', error);
@@ -893,64 +1178,77 @@ app.post('/api/admin/bookings', requireAuth, requireStaff, async (req: AuthReque
       seasonalRates: rateRows,
     });
 
-    const conflict = await checkRangeConflict(unitRow.id, input.checkIn, input.checkOut);
-    if (conflict) {
-      res.status(409).json({ error: conflict });
-      return;
-    }
-
     const checkInTime = input.customCheckInTime || settings.defaultCheckInTime;
     const checkOutTime = input.customCheckOutTime || settings.defaultCheckOutTime;
     const reference = generateBookingReference();
 
-    const [created] = await db
-      .insert(bookings)
-      .values({
-        reference,
-        unitId: unitRow.id,
-        guestName: input.guestName,
-        guestPhone: normalizedPhone,
-        guestEmail: input.guestEmail || null,
-        checkIn: input.checkIn,
-        checkOut: input.checkOut,
-        nights: calc.nights,
-        customCheckInTime: checkInTime,
-        customCheckOutTime: checkOutTime,
-        guestCount: input.guestCount,
-        status: input.status,
-        paymentStatus: input.markPaidNow ? 'paid' : 'unpaid',
-        paymentMethod: input.paymentMethod,
-        nightlyBreakdown: calc.nightlyBreakdown,
-        totalAmountKes: calc.totalAmountKes,
-        holdExpiresAt:
-          input.status === 'pending_payment' ? new Date(Date.now() + 15 * 60 * 1000) : null,
-        cancellationFreeEligible: isFreeCancellationEligible(
-          input.checkIn,
-          checkInTime,
-          settings.freeCancellationHours,
-        ),
-        source: 'walk_in',
-        notes: input.notes || null,
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      await acquireUnitBookingLock(tx, unitRow.id);
+      const conflict = await checkRangeConflict(
+        unitRow.id,
+        input.checkIn,
+        input.checkOut,
+        undefined,
+        tx,
+      );
+      if (conflict) {
+        throw new RangeConflictError(conflict);
+      }
 
-    if (input.markPaidNow) {
-      await db.insert(payments).values({
-        bookingId: created.id,
-        amountKes: calc.totalAmountKes,
-        method: input.paymentMethod === 'mpesa' ? 'mpesa_paybill' : input.paymentMethod === 'bank' ? 'bank' : 'cash',
-        status: 'verified_paid',
-        phoneNumber: normalizedPhone,
-        resultDesc: 'Recorded on walk-in creation',
-        recordedBy: req.staff!.email,
-        paidAt: new Date(),
-      });
-    }
+      const [row] = await tx
+        .insert(bookings)
+        .values({
+          reference,
+          unitId: unitRow.id,
+          guestName: input.guestName,
+          guestPhone: normalizedPhone,
+          guestEmail: input.guestEmail || null,
+          checkIn: input.checkIn,
+          checkOut: input.checkOut,
+          nights: calc.nights,
+          customCheckInTime: checkInTime,
+          customCheckOutTime: checkOutTime,
+          guestCount: input.guestCount,
+          status: input.status,
+          paymentStatus: input.markPaidNow ? 'paid' : 'unpaid',
+          paymentMethod: input.paymentMethod,
+          nightlyBreakdown: calc.nightlyBreakdown,
+          totalAmountKes: calc.totalAmountKes,
+          holdExpiresAt: input.status === 'pending_payment' ? computeHoldExpiry() : null,
+          cancellationFreeEligible: isFreeCancellationEligible(
+            input.checkIn,
+            checkInTime,
+            settings.freeCancellationHours,
+          ),
+          source: 'walk_in',
+          notes: input.notes || null,
+        })
+        .returning();
+
+      if (input.markPaidNow) {
+        await tx.insert(payments).values({
+          bookingId: row.id,
+          amountKes: calc.totalAmountKes,
+          method: input.paymentMethod === 'mpesa' ? 'mpesa_paybill' : input.paymentMethod === 'bank' ? 'bank' : 'cash',
+          status: 'verified_paid',
+          phoneNumber: normalizedPhone,
+          resultDesc: 'Recorded on walk-in creation',
+          recordedBy: req.staff!.email,
+          paidAt: new Date(),
+        });
+      }
+
+      return row;
+    });
 
     res.status(201).json({
       booking: serializeBookingRow(created, unitRow.name, settings.freeCancellationHours),
     });
   } catch (error) {
+    if (error instanceof RangeConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
     if (isPgErrorCode(error, '23P01')) {
       res.status(409).json({ error: 'Selected dates conflict with an existing booking.' });
       return;
@@ -1002,17 +1300,6 @@ app.patch('/api/admin/bookings/:id', requireAuth, requireStaff, async (req: Auth
       nextCheckIn !== existing.checkIn ||
       nextCheckOut !== existing.checkOut;
 
-    if (
-      (ACTIVE_BOOKING_STATUSES as readonly string[]).includes(nextStatus) &&
-      (datesChanged || nextStatus !== existing.status)
-    ) {
-      const conflict = await checkRangeConflict(nextUnitId, nextCheckIn, nextCheckOut, id);
-      if (conflict) {
-        res.status(409).json({ error: conflict });
-        return;
-      }
-    }
-
     let nextNights = existing.nights;
     let nextTotal = existing.totalAmountKes;
     let nextBreakdown = existing.nightlyBreakdown;
@@ -1043,33 +1330,79 @@ app.patch('/api/admin/bookings/:id', requireAuth, requireStaff, async (req: Auth
       nextCheckInTime !== existing.customCheckInTime ||
       nextCheckOutTime !== existing.customCheckOutTime;
 
-    const [updated] = await db
-      .update(bookings)
-      .set({
-        unitId: nextUnitId,
-        checkIn: nextCheckIn,
-        checkOut: nextCheckOut,
-        nights: nextNights,
-        totalAmountKes: nextTotal,
-        nightlyBreakdown: nextBreakdown,
-        guestName: parsed.data.guestName ?? existing.guestName,
-        guestPhone: nextPhone,
-        guestEmail:
-          parsed.data.guestEmail === undefined
-            ? existing.guestEmail
-            : parsed.data.guestEmail || null,
-        guestCount: parsed.data.guestCount ?? existing.guestCount,
-        customCheckInTime: nextCheckInTime,
-        customCheckOutTime: nextCheckOutTime,
-        status: nextStatus,
-        cancellationStatus: parsed.data.cancellationStatus ?? existing.cancellationStatus,
-        notes: parsed.data.notes === undefined ? existing.notes : parsed.data.notes,
-        updatedAt: new Date(),
-      })
-      .where(eq(bookings.id, id))
-      .returning();
+    const updated = await db.transaction(async (tx) => {
+      const lockIds = Array.from(new Set([existing.unitId, nextUnitId])).sort((a, b) => a - b);
+      for (const lockUnitId of lockIds) {
+        await acquireUnitBookingLock(tx, lockUnitId);
+      }
 
-    if (timesChanged) {
+      if (
+        (ACTIVE_BOOKING_STATUSES as readonly string[]).includes(nextStatus) &&
+        (datesChanged || nextStatus !== existing.status)
+      ) {
+        const conflict = await checkRangeConflict(nextUnitId, nextCheckIn, nextCheckOut, id, tx);
+        if (conflict) {
+          throw new RangeConflictError(conflict);
+        }
+      }
+
+      const nextHoldExpiresAt =
+        nextStatus === 'confirmed' || nextStatus === 'checked_in' || nextStatus === 'cancelled' || nextStatus === 'expired' || nextStatus === 'checked_out'
+          ? null
+          : existing.holdExpiresAt ?? computeHoldExpiry();
+
+      const [row] = await tx
+        .update(bookings)
+        .set({
+          unitId: nextUnitId,
+          checkIn: nextCheckIn,
+          checkOut: nextCheckOut,
+          nights: nextNights,
+          totalAmountKes: nextTotal,
+          nightlyBreakdown: nextBreakdown,
+          guestName: parsed.data.guestName ?? existing.guestName,
+          guestPhone: nextPhone,
+          guestEmail:
+            parsed.data.guestEmail === undefined
+              ? existing.guestEmail
+              : parsed.data.guestEmail || null,
+          guestCount: parsed.data.guestCount ?? existing.guestCount,
+          customCheckInTime: nextCheckInTime,
+          customCheckOutTime: nextCheckOutTime,
+          status: nextStatus,
+          holdExpiresAt: nextHoldExpiresAt,
+          cancellationStatus: parsed.data.cancellationStatus ?? existing.cancellationStatus,
+          notes: parsed.data.notes === undefined ? existing.notes : parsed.data.notes,
+          updatedAt: new Date(),
+        })
+        .where(eq(bookings.id, id))
+        .returning();
+      return row;
+    });
+
+    const justConfirmed =
+      existing.status === 'pending_payment' &&
+      (updated.status === 'confirmed' || updated.status === 'checked_in');
+
+    if (justConfirmed) {
+      void dispatchBookingNotification({
+        bookingId: updated.id,
+        reference: updated.reference,
+        eventType: 'booking_confirmed',
+        guestName: updated.guestName,
+        guestPhone: updated.guestPhone,
+        guestEmail: updated.guestEmail,
+        unitName: unitRow.name,
+        checkIn: updated.checkIn,
+        checkOut: updated.checkOut,
+        checkInTime: updated.customCheckInTime,
+        checkOutTime: updated.customCheckOutTime,
+        totalAmountKes: updated.totalAmountKes,
+        paymentLabel: updated.paymentStatus === 'paid' ? 'Paid' : 'Confirmed by host',
+        primaryPhone: settings.primaryPhone,
+        secondaryPhone: settings.secondaryPhone,
+      });
+    } else if (timesChanged) {
       void dispatchBookingNotification({
         bookingId: updated.id,
         reference: updated.reference,
@@ -1083,7 +1416,7 @@ app.patch('/api/admin/bookings/:id', requireAuth, requireStaff, async (req: Auth
         checkInTime: updated.customCheckInTime,
         checkOutTime: updated.customCheckOutTime,
         totalAmountKes: updated.totalAmountKes,
-        paymentLabel: updated.paymentStatus === 'paid' ? 'Paid' : 'Pay on arrival',
+        paymentLabel: updated.paymentStatus === 'paid' ? 'Paid' : 'Unpaid',
         primaryPhone: settings.primaryPhone,
         secondaryPhone: settings.secondaryPhone,
       });
@@ -1093,6 +1426,10 @@ app.patch('/api/admin/bookings/:id', requireAuth, requireStaff, async (req: Auth
       booking: serializeBookingRow(updated, unitRow.name, settings.freeCancellationHours),
     });
   } catch (error) {
+    if (error instanceof RangeConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
     if (isPgErrorCode(error, '23P01')) {
       res.status(409).json({ error: 'Selected dates overlap an existing active booking.' });
       return;
@@ -1124,7 +1461,8 @@ app.post('/api/admin/bookings/:id/record-payment', requireAuth, requireStaff, as
     }
 
     const paidAt = new Date();
-    await db.transaction(async (tx) => {
+    const settings = await getSettings();
+    const updated = await db.transaction(async (tx) => {
       await tx.insert(payments).values({
         bookingId: id,
         amountKes: parsed.data.amountKes,
@@ -1143,19 +1481,40 @@ app.post('/api/admin/bookings/:id/record-payment', requireAuth, requireStaff, as
         .where(and(eq(payments.bookingId, id), eq(payments.status, 'verified_paid')));
       const totalPaid = Number(paidSumRows[0]?.total ?? 0);
 
-      await tx
+      const shouldConfirm =
+        (parsed.data.confirmBooking || totalPaid >= existing.booking.totalAmountKes) &&
+        existing.booking.status === 'pending_payment';
+
+      const [row] = await tx
         .update(bookings)
         .set({
           paymentStatus: totalPaid >= existing.booking.totalAmountKes ? 'paid' : 'pending',
           paymentMethod: parsed.data.method === 'cash' ? 'cash' : parsed.data.method === 'bank' ? 'bank' : 'mpesa',
-          status:
-            parsed.data.confirmBooking && existing.booking.status === 'pending_payment'
-              ? 'confirmed'
-              : existing.booking.status,
-          holdExpiresAt: parsed.data.confirmBooking ? null : existing.booking.holdExpiresAt,
+          status: shouldConfirm ? 'confirmed' : existing.booking.status,
+          holdExpiresAt: shouldConfirm || totalPaid >= existing.booking.totalAmountKes ? null : existing.booking.holdExpiresAt,
           updatedAt: paidAt,
         })
-        .where(eq(bookings.id, id));
+        .where(eq(bookings.id, id))
+        .returning();
+      return row;
+    });
+
+    void dispatchBookingNotification({
+      bookingId: updated.id,
+      reference: updated.reference,
+      eventType: 'payment_received',
+      guestName: updated.guestName,
+      guestPhone: updated.guestPhone,
+      guestEmail: updated.guestEmail,
+      unitName: existing.unitName,
+      checkIn: updated.checkIn,
+      checkOut: updated.checkOut,
+      checkInTime: updated.customCheckInTime,
+      checkOutTime: updated.customCheckOutTime,
+      totalAmountKes: updated.totalAmountKes,
+      paymentLabel: updated.paymentStatus === 'paid' ? 'Paid (Verified)' : 'Partial payment recorded',
+      primaryPhone: settings.primaryPhone,
+      secondaryPhone: settings.secondaryPhone,
     });
 
     res.json({ ok: true });
@@ -1181,10 +1540,17 @@ app.post('/api/admin/bookings/:id/send-confirmation', requireAuth, requireStaff,
       return;
     }
 
+    const eventType =
+      row.booking.status === 'cancelled'
+        ? 'booking_cancelled'
+        : row.booking.status === 'pending_payment'
+          ? 'booking_held'
+          : 'booking_confirmed';
+
     await dispatchBookingNotification({
       bookingId: row.booking.id,
       reference: row.booking.reference,
-      eventType: row.booking.status === 'cancelled' ? 'booking_cancelled' : 'booking_confirmed',
+      eventType,
       guestName: row.booking.guestName,
       guestPhone: row.booking.guestPhone,
       guestEmail: row.booking.guestEmail,
@@ -1194,9 +1560,15 @@ app.post('/api/admin/bookings/:id/send-confirmation', requireAuth, requireStaff,
       checkInTime: row.booking.customCheckInTime,
       checkOutTime: row.booking.customCheckOutTime,
       totalAmountKes: row.booking.totalAmountKes,
-      paymentLabel: row.booking.paymentStatus === 'paid' ? 'Paid' : 'Pay on arrival',
+      paymentLabel:
+        row.booking.paymentStatus === 'paid'
+          ? 'Paid'
+          : row.booking.status === 'pending_payment'
+            ? 'Awaiting approval or payment (2-hour hold)'
+            : 'Confirmed by host',
       primaryPhone: settings.primaryPhone,
       secondaryPhone: settings.secondaryPhone,
+      holdExpiresAt: row.booking.holdExpiresAt ? row.booking.holdExpiresAt.toISOString() : null,
     });
 
     res.json({ ok: true });
@@ -1265,31 +1637,42 @@ app.post('/api/admin/blocks', requireAuth, requireStaff, async (req: AuthRequest
   }
 
   try {
-    const conflict = await checkRangeConflict(
-      parsed.data.unitId,
-      parsed.data.startDate,
-      parsed.data.endDate,
-    );
-    if (conflict) {
-      res.status(409).json({
-        error: 'Cannot block dates that already contain an active booking or block.',
-      });
-      return;
-    }
+    const created = await db.transaction(async (tx) => {
+      await acquireUnitBookingLock(tx, parsed.data.unitId);
+      const conflict = await checkRangeConflict(
+        parsed.data.unitId,
+        parsed.data.startDate,
+        parsed.data.endDate,
+        undefined,
+        tx,
+      );
+      if (conflict) {
+        throw new RangeConflictError('Cannot block dates that already contain an active booking or block.');
+      }
 
-    const [created] = await db
-      .insert(blockedDates)
-      .values({
-        unitId: parsed.data.unitId,
-        startDate: parsed.data.startDate,
-        endDate: parsed.data.endDate,
-        reason: parsed.data.reason,
-        createdBy: req.staff!.email,
-      })
-      .returning();
+      const [row] = await tx
+        .insert(blockedDates)
+        .values({
+          unitId: parsed.data.unitId,
+          startDate: parsed.data.startDate,
+          endDate: parsed.data.endDate,
+          reason: parsed.data.reason,
+          createdBy: req.staff!.email,
+        })
+        .returning();
+      return row;
+    });
 
     res.status(201).json({ block: { ...created, createdAt: created.createdAt.toISOString() } });
   } catch (error) {
+    if (error instanceof RangeConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    if (isPgErrorCode(error, '23P01')) {
+      res.status(409).json({ error: 'Selected dates overlap an existing blocked period.' });
+      return;
+    }
     console.error('Block dates error:', error);
     res.status(500).json({ error: 'Unable to block dates.' });
   }
@@ -1614,6 +1997,88 @@ app.get('/api/admin/notifications', requireAuth, requireStaff, async (_req: Auth
   }
 });
 
+// Guest review moderation (Owner & Caretaker)
+app.get('/api/admin/reviews', requireAuth, requireStaff, async (_req: AuthRequest, res: Response) => {
+  try {
+    const rows = await db
+      .select()
+      .from(guestReviews)
+      .orderBy(asc(guestReviews.isApproved), desc(guestReviews.createdAt))
+      .limit(200);
+    res.json({
+      reviews: rows.map((r) => ({
+        id: r.id,
+        guestName: r.guestName,
+        unitName: r.unitName,
+        rating: r.rating,
+        comment: r.comment,
+        stayLabel: r.stayLabel,
+        isApproved: r.isApproved,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    });
+  } catch (error) {
+    console.error('Admin reviews list error:', error);
+    res.status(500).json({ error: 'Unable to load guest reviews.' });
+  }
+});
+
+app.patch('/api/admin/reviews/:id', requireAuth, requireStaff, async (req: AuthRequest, res: Response) => {
+  const id = Number(req.params['id']);
+  if (!Number.isInteger(id) || id <= 0 || typeof req.body?.isApproved !== 'boolean') {
+    res.status(400).json({ error: 'Valid review ID and isApproved boolean are required.' });
+    return;
+  }
+  try {
+    const [updated] = await db
+      .update(guestReviews)
+      .set({ isApproved: req.body.isApproved })
+      .where(eq(guestReviews.id, id))
+      .returning();
+    if (!updated) {
+      res.status(404).json({ error: 'Review not found.' });
+      return;
+    }
+    res.json({
+      review: {
+        id: updated.id,
+        guestName: updated.guestName,
+        unitName: updated.unitName,
+        rating: updated.rating,
+        comment: updated.comment,
+        stayLabel: updated.stayLabel,
+        isApproved: updated.isApproved,
+        createdAt: updated.createdAt.toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error('Admin review moderation error:', error);
+    res.status(500).json({ error: 'Unable to update review status.' });
+  }
+});
+
+app.delete('/api/admin/reviews/:id', requireAuth, requireStaff, async (req: AuthRequest, res: Response) => {
+  const id = Number(req.params['id']);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid review ID.' });
+    return;
+  }
+  try {
+    const [deleted] = await db
+      .delete(guestReviews)
+      .where(eq(guestReviews.id, id))
+      .returning({ id: guestReviews.id });
+    if (!deleted) {
+      res.status(404).json({ error: 'Review not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Admin review delete error:', error);
+    res.status(500).json({ error: 'Unable to delete review.' });
+  }
+});
+
 // Staff accounts (Owner only)
 app.get('/api/admin/staff', requireAuth, requireOwner, async (_req: AuthRequest, res: Response) => {
   try {
@@ -1706,6 +2171,8 @@ app.get('/api/admin/settings', requireAuth, requireStaff, async (_req: AuthReque
       integrations: {
         smsConfigured: isSmsConfigured(),
         emailConfigured: isEmailConfigured(),
+        mpesaConfigured: isMpesaConfigured(),
+        mpesaEnv: getMpesaEnv(),
       },
     });
   } catch (error) {

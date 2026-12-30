@@ -202,6 +202,8 @@ export interface DashboardSummary {
   recentPayments: PaymentRecord[];
   smsConfigured: boolean;
   emailConfigured: boolean;
+  mpesaConfigured?: boolean;
+  mpesaEnv?: 'sandbox' | 'production';
 }
 
 export interface GuestReview {
@@ -211,6 +213,7 @@ export interface GuestReview {
   rating: number;
   comment: string;
   stayLabel: string;
+  isApproved?: boolean;
   createdAt: string;
 }
 

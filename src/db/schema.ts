@@ -171,5 +171,6 @@ export const guestReviews = pgTable('guest_reviews', {
   rating: integer('rating').notNull(),
   comment: text('comment').notNull(),
   stayLabel: text('stay_label').notNull().default(''),
+  isApproved: boolean('is_approved').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

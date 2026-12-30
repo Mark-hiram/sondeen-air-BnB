@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Clock,
   MessageCircle,
   Printer,
   X,
@@ -14,6 +15,7 @@ import type {
 } from '../types';
 import {
   addDaysIso,
+  formatDateTimeEat,
   formatKes,
   formatPhoneDisplay,
   formatShortDate,
@@ -22,11 +24,14 @@ import {
   toWhatsAppHref,
 } from '../lib/format';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
+import { MpesaPayPanel } from './MpesaPayPanel';
 
 interface BookingModalProps {
   units: Unit[];
   settings: PropertySettings;
   initialUnitId?: number;
+  mpesaConfigured?: boolean;
+  mpesaEnv?: 'sandbox' | 'production';
   onClose: () => void;
   onOpenReceipt: (booking: BookingRecord) => void;
 }
@@ -35,6 +40,8 @@ export function BookingModal({
   units,
   settings,
   initialUnitId,
+  mpesaConfigured = false,
+  mpesaEnv = 'sandbox',
   onClose,
   onOpenReceipt,
 }: BookingModalProps) {
@@ -211,15 +218,23 @@ export function BookingModal({
           <div className="p-6 sm:p-8">
             <div className="rounded-2xl border border-[#DDE3DF] bg-[#F7F8F6] p-6 dark:border-[#1E3A30] dark:bg-[#0A1914]">
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#0F3D2E] dark:text-[#E5C773]" />
+                {confirmedBooking.status === 'pending_payment' ? (
+                  <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#8D6B1D] dark:text-[#E5C773]" />
+                ) : (
+                  <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#0F3D2E] dark:text-[#E5C773]" />
+                )}
                 <div className="min-w-0 flex-1">
                   <h3 className="font-display text-2xl font-semibold text-[#0F3D2E] dark:text-[#E8F0EC]">
                     {confirmedBooking.paymentStatus === 'paid'
                       ? 'Booking confirmed & paid'
-                      : 'Reservation confirmed — pay on arrival'}
+                      : confirmedBooking.status === 'pending_payment'
+                        ? 'Dates held for 2 hours — awaiting confirmation'
+                        : 'Reservation confirmed'}
                   </h3>
                   <p className="mt-1 text-sm text-[#52615A] dark:text-[#A7B8B0]">
-                    Keep your booking reference safe to look up your stay or request changes anytime.
+                    {confirmedBooking.status === 'pending_payment'
+                      ? 'Your booking request is saved as pending payment. Dates are held until the time below and confirm once approved by our host or payment is verified.'
+                      : 'Keep your booking reference safe to look up your stay or request changes anytime.'}
                   </p>
                 </div>
               </div>
@@ -258,15 +273,27 @@ export function BookingModal({
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">Payment Method</p>
+                  <p className="text-xs text-[#52615A] dark:text-[#A7B8B0]">
+                    {confirmedBooking.status === 'pending_payment' ? 'Hold Expires' : 'Payment Status'}
+                  </p>
                   <p className="mt-0.5 font-medium text-[#18241E] dark:text-[#E8F0EC]">
                     {confirmedBooking.paymentStatus === 'paid'
                       ? 'Paid (Verified)'
-                      : 'Pay on arrival'}
+                      : confirmedBooking.status === 'pending_payment'
+                        ? formatDateTimeEat(confirmedBooking.holdExpiresAt)
+                        : 'Confirmed by host'}
                   </p>
                 </div>
               </div>
             </div>
+
+            <MpesaPayPanel
+              booking={confirmedBooking}
+              bookingPhone={guestPhone.trim() || confirmedBooking.guestPhone}
+              mpesaConfigured={mpesaConfigured}
+              mpesaEnv={mpesaEnv}
+              onBookingUpdated={(updated) => setConfirmedBooking(updated)}
+            />
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <button
@@ -511,12 +538,12 @@ export function BookingModal({
                   )}
                 </div>
 
-                <div className="mt-4 rounded-xl border border-[#0F3D2E] bg-white p-3.5 dark:border-[#C69C3A]/60 dark:bg-[#10261F]">
-                  <div className="text-xs font-semibold text-[#0F3D2E] dark:text-[#E5C773]">
-                    No deposit required · Pay on arrival
+                <div className="mt-4 rounded-xl border border-[#8D6B1D]/40 bg-[#F9F2DF]/60 p-3.5 dark:border-[#C69C3A]/50 dark:bg-[#3A2E11]/40">
+                  <div className="text-xs font-semibold text-[#8D6B1D] dark:text-[#F1D58A]">
+                    2-hour hold · Pending confirmation
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[#52615A] dark:text-[#A7B8B0]">
-                    Your dates are confirmed immediately. Pay in person when you check in.
+                  <p className="mt-0.5 text-[11px] text-[#52615A] dark:text-[#D9C79B]">
+                    Your dates are held for 2 hours and become confirmed once approved by our host or once your payment is verified.
                   </p>
                 </div>
               </div>
@@ -532,7 +559,7 @@ export function BookingModal({
                   disabled={submitting || quoteLoading || !quote?.available}
                   className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#C69C3A] px-5 py-3 text-sm font-semibold text-[#0A291F] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#AE8629] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {submitting ? 'Confirming...' : 'Confirm Booking (Pay on Arrival)'}
+                  {submitting ? 'Submitting...' : 'Request Booking (2-hr Hold)'}
                 </button>
                 <p className="mt-2 text-center text-[11px] text-[#52615A] dark:text-[#A7B8B0]">
                   Free cancellation up to {settings.freeCancellationHours} hours before check-in.

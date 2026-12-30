@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
-import type { GuestSummary, NotificationLogItem, PaymentRecord } from '../../types';
+import { Check, Download, EyeOff, Star, Trash2 } from 'lucide-react';
+import type { GuestReview, GuestSummary, NotificationLogItem, PaymentRecord } from '../../types';
 import { authFetch } from '../../lib/firebase';
 import {
   formatKes,
@@ -10,12 +10,14 @@ import {
 } from '../../lib/format';
 
 export function AdminRecords() {
-  const [tab, setTab] = useState<'payments' | 'guests' | 'notifications'>('payments');
+  const [tab, setTab] = useState<'payments' | 'guests' | 'notifications' | 'reviews'>('payments');
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [guests, setGuests] = useState<GuestSummary[]>([]);
   const [notifications, setNotifications] = useState<NotificationLogItem[]>([]);
+  const [reviews, setReviews] = useState<GuestReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -25,12 +27,14 @@ export function AdminRecords() {
       authFetch('/api/admin/payments').then((r) => r.json()),
       authFetch('/api/admin/guests').then((r) => r.json()),
       authFetch('/api/admin/notifications').then((r) => r.json()),
+      authFetch('/api/admin/reviews').then((r) => r.json()),
     ])
-      .then(([pData, gData, nData]) => {
+      .then(([pData, gData, nData, rData]) => {
         if (cancelled) return;
         setPayments(pData.payments ?? []);
         setGuests(gData.guests ?? []);
         setNotifications(nData.notifications ?? []);
+        setReviews(rData.reviews ?? []);
       })
       .catch(() => {
         if (!cancelled) setError('Unable to load records.');
@@ -42,6 +46,40 @@ export function AdminRecords() {
       cancelled = true;
     };
   }, []);
+
+  const flashNotice = (msg: string) => {
+    setNotice(msg);
+    setError('');
+    window.setTimeout(() => setNotice(''), 3500);
+  };
+
+  const handleToggleReview = async (review: GuestReview, nextApproved: boolean) => {
+    try {
+      const res = await authFetch(`/api/admin/reviews/${review.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isApproved: nextApproved }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update review.');
+      setReviews((prev) =>
+        prev.map((r) => (r.id === review.id ? { ...r, isApproved: nextApproved } : r)),
+      );
+      flashNotice(nextApproved ? 'Review approved and now visible publicly.' : 'Review hidden from public site.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update review.');
+    }
+  };
+
+  const handleDeleteReview = async (review: GuestReview) => {
+    try {
+      const res = await authFetch(`/api/admin/reviews/${review.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Could not delete review.');
+      setReviews((prev) => prev.filter((r) => r.id !== review.id));
+      flashNotice('Review deleted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete review.');
+    }
+  };
 
   const exportPaymentsCsv = async () => {
     const res = await authFetch('/api/admin/export/payments.csv');
@@ -76,12 +114,16 @@ export function AdminRecords() {
         </button>
       </div>
 
-      <div className="inline-flex gap-1 rounded-lg bg-[#F4F7F5] p-1">
+      <div className="inline-flex flex-wrap gap-1 rounded-lg bg-[#F4F7F5] p-1">
         {(
           [
             { id: 'payments', label: `Payments (${payments.length})` },
             { id: 'guests', label: `Guests (${guests.length})` },
             { id: 'notifications', label: `Messages (${notifications.length})` },
+            {
+              id: 'reviews',
+              label: `Reviews (${reviews.filter((r) => !r.isApproved).length > 0 ? `${reviews.filter((r) => !r.isApproved).length} pending` : reviews.length})`,
+            },
           ] as const
         ).map((t) => (
           <button
@@ -97,6 +139,7 @@ export function AdminRecords() {
         ))}
       </div>
 
+      {notice && <div className="rounded-lg bg-[#E8F0EC] px-4 py-2.5 text-xs font-medium text-[#0F3D2E]">{notice}</div>}
       {error && <div className="rounded-lg bg-[#FEE2E2] px-4 py-2.5 text-xs text-[#991B1B]">{error}</div>}
 
       <div className="overflow-x-auto rounded-xl border border-[#DDE3DF] bg-white">
@@ -188,6 +231,86 @@ export function AdminRecords() {
                     <td className="px-4 py-3 text-right tabular-nums">{g.totalStays}</td>
                     <td className="px-4 py-3 text-right font-mono font-semibold text-[#0F3D2E] tabular-nums">
                       {formatKes(g.totalSpentKes)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        ) : tab === 'reviews' ? (
+          reviews.length === 0 ? (
+            <p className="px-6 py-10 text-center text-xs text-[#52615A]">
+              No guest reviews submitted yet.
+            </p>
+          ) : (
+            <table className="w-full min-w-[720px] text-left text-xs">
+              <thead className="border-b border-[#DDE3DF] bg-[#F7F8F6] text-[11px] font-semibold text-[#52615A]">
+                <tr>
+                  <th className="px-4 py-3">Guest & Unit</th>
+                  <th className="px-4 py-3">Rating</th>
+                  <th className="px-4 py-3">Comment</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DDE3DF]/70">
+                {reviews.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-3 align-top">
+                      <div className="font-semibold text-[#18241E]">{r.guestName}</div>
+                      <div className="text-[11px] text-[#52615A]">
+                        {r.unitName}
+                        {r.stayLabel ? ` · ${r.stayLabel}` : ''}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 align-top whitespace-nowrap">
+                      <span className="inline-flex items-center gap-0.5 text-[#8D6B1D]">
+                        <Star className="h-3.5 w-3.5 fill-[#C69C3A] text-[#C69C3A]" />
+                        <span className="font-mono font-semibold tabular-nums">{r.rating}</span>
+                      </span>
+                    </td>
+                    <td className="max-w-sm px-4 py-3 align-top text-[#18241E]">{r.comment}</td>
+                    <td className="px-4 py-3 align-top">
+                      <span
+                        className={`rounded px-2 py-0.5 font-medium ${
+                          r.isApproved
+                            ? 'bg-[#E8F0EC] text-[#0F3D2E]'
+                            : 'bg-[#F9F2DF] text-[#8D6B1D]'
+                        }`}
+                      >
+                        {r.isApproved ? 'Published' : 'Pending approval'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 align-top">
+                      <div className="flex items-center justify-end gap-1">
+                        {r.isApproved ? (
+                          <button
+                            type="button"
+                            title="Hide from public site"
+                            onClick={() => void handleToggleReview(r, false)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DDE3DF] text-[#52615A] hover:bg-[#F4F7F5]"
+                          >
+                            <EyeOff className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            title="Approve & publish review"
+                            onClick={() => void handleToggleReview(r, true)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#0F3D2E] bg-[#E8F0EC] text-[#0F3D2E] hover:bg-[#0F3D2E] hover:text-white"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          title="Delete review"
+                          onClick={() => void handleDeleteReview(r)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#DDE3DF] text-[#991B1B] hover:bg-[#FEE2E2]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

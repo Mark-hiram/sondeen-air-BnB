@@ -52,7 +52,7 @@ export async function expireOverdueHolds(): Promise<number> {
         .update(payments)
         .set({
           status: 'failed',
-          resultDesc: 'Hold expired after 15 minutes without confirmed M-Pesa payment.',
+          resultDesc: 'Hold expired after 2 hours without staff approval or confirmed payment.',
         })
         .where(and(inArray(payments.bookingId, ids), eq(payments.status, 'initiated')));
     }
@@ -333,22 +333,66 @@ export async function getUnavailableRanges(
   return items;
 }
 
+export async function acquireUnitBookingLock(
+  executor: Pick<typeof db, 'execute'>,
+  unitId: number,
+): Promise<void> {
+  // Deterministic namespace offset so bookings and blocked_dates serialize per unit
+  const lockKey = BigInt(720010000) + BigInt(unitId);
+  await executor.execute(sql`SELECT pg_advisory_xact_lock(${lockKey}::bigint)`);
+}
+
 export async function checkRangeConflict(
   unitId: number,
   checkIn: string,
   checkOut: string,
   excludeBookingId?: number,
+  executor: Pick<typeof db, 'select'> = db,
 ): Promise<string | null> {
-  const ranges = await getUnavailableRanges(unitId, checkIn, checkOut, excludeBookingId);
-  if (ranges.length === 0) return null;
-  const first = ranges[0];
-  if (first.kind === 'blocked') {
-    return `Selected dates overlap a blocked period (${first.label || 'maintenance'}).`;
+  if (executor === db) {
+    await expireOverdueHolds();
   }
-  if (first.kind === 'held') {
-    return 'Selected dates are currently held for another guest completing M-Pesa payment. Please try again in a few minutes or pick other dates.';
+
+  const bookingConditions = [
+    eq(bookings.unitId, unitId),
+    inArray(bookings.status, [...ACTIVE_BOOKING_STATUSES]),
+    lt(bookings.checkIn, checkOut),
+    gt(bookings.checkOut, checkIn),
+  ];
+  if (excludeBookingId) {
+    bookingConditions.push(ne(bookings.id, excludeBookingId));
   }
-  return 'Those dates are already booked for this unit. Please choose different check-in or check-out dates.';
+
+  const [bookingHit] = await executor
+    .select({ status: bookings.status })
+    .from(bookings)
+    .where(and(...bookingConditions))
+    .limit(1);
+
+  if (bookingHit) {
+    if (bookingHit.status === 'pending_payment') {
+      return 'Selected dates are currently on a 2-hour hold awaiting confirmation or payment. Please try again later or pick other dates.';
+    }
+    return 'Those dates are already booked for this unit. Please choose different check-in or check-out dates.';
+  }
+
+  const [blockHit] = await executor
+    .select({ reason: blockedDates.reason })
+    .from(blockedDates)
+    .where(
+      and(
+        eq(blockedDates.unitId, unitId),
+        lt(blockedDates.startDate, checkOut),
+        gt(blockedDates.endDate, checkIn),
+      ),
+    )
+    .limit(1);
+
+  if (blockHit) {
+    return `Selected dates overlap a blocked period (${blockHit.reason || 'maintenance'}).`;
+  }
+
+  return null;
 }
 
 export function serializeBookingRow(

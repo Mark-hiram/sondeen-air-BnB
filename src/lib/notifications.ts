@@ -125,16 +125,31 @@ export async function dispatchBookingNotification(params: {
   paymentLabel: string;
   primaryPhone: string;
   secondaryPhone: string;
+  holdExpiresAt?: string | null;
 }): Promise<void> {
   const ciTime = formatTime12Hour(params.checkInTime);
   const coTime = formatTime12Hour(params.checkOutTime);
 
   let headline = 'Booking Confirmed';
-  if (params.eventType === 'booking_held') headline = 'Dates Held (15 Minutes)';
-  if (params.eventType === 'payment_received') headline = 'Payment Received';
+  if (params.eventType === 'booking_held') headline = 'Reservation Held (2 Hours — Pending Confirmation)';
+  if (params.eventType === 'payment_received') headline = 'Payment Received — Booking Confirmed';
   if (params.eventType === 'cancellation_requested') headline = 'Cancellation Request Logged';
   if (params.eventType === 'booking_cancelled') headline = 'Booking Cancelled';
   if (params.eventType === 'times_updated') headline = 'Check-in / Check-out Time Updated';
+
+  let holdLine = '';
+  if (params.eventType === 'booking_held') {
+    const expiryText = params.holdExpiresAt
+      ? new Intl.DateTimeFormat('en-KE', {
+          day: 'numeric',
+          month: 'short',
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: 'Africa/Nairobi',
+        }).format(new Date(params.holdExpiresAt)) + ' EAT'
+      : '2 hours from booking';
+    holdLine = `Hold Expires: ${expiryText} (confirms once approved by staff or paid)\n`;
+  }
 
   const message =
     `Sondeep Air BnB — ${headline}\n` +
@@ -143,6 +158,7 @@ export async function dispatchBookingNotification(params: {
     `Unit: ${params.unitName}\n` +
     `Dates: ${params.checkIn} (${ciTime}) to ${params.checkOut} (${coTime})\n` +
     `Total: ${formatKes(params.totalAmountKes)} (${params.paymentLabel})\n` +
+    holdLine +
     `Location: Kimathi, Nyeri near the Seminary\n` +
     `Call/WhatsApp: ${params.primaryPhone} / ${params.secondaryPhone}`;
 
