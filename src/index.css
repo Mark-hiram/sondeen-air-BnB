@@ -181,6 +181,58 @@
     0 2px 12px -2px rgba(198, 156, 58, 0.14);
 }
 
+@keyframes brand-glow-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+.brand-gold-halo {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(229, 199, 115, 0.42) 0%,
+    rgba(198, 156, 58, 0.18) 48%,
+    transparent 74%
+  );
+  filter: blur(8px);
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.dark .brand-gold-halo {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(229, 199, 115, 0.48) 0%,
+    rgba(198, 156, 58, 0.22) 50%,
+    transparent 76%
+  );
+}
+
+.brand-gold-halo-active {
+  opacity: 0.55;
+  transform: scale(1);
+  animation: brand-glow-breathe 3.8s ease-in-out infinite;
+}
+
+.brand-gold-text-glow {
+  text-shadow:
+    0 0 14px rgba(198, 156, 58, 0.42),
+    0 0 28px rgba(229, 199, 115, 0.26);
+}
+
+.dark .brand-gold-text-glow {
+  text-shadow:
+    0 0 16px rgba(229, 199, 115, 0.52),
+    0 0 32px rgba(198, 156, 58, 0.3);
+}
+
 .animate-drawer-item {
   animation: drawer-item-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

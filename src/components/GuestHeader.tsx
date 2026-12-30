@@ -89,15 +89,25 @@ export function GuestHeader({
       }`}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 lg:gap-8 lg:px-8">
-        {/* Zone 1: Single text element wordmark with subtle gold underline sweep */}
+        {/* Zone 1: Single text element wordmark with soft golden ambient glow on scroll */}
         <a
           href="#top"
-          className="group relative inline-block font-display text-base font-bold tracking-tight text-[#0F3D2E] whitespace-nowrap shrink-0 transition-transform duration-200 hover:-translate-y-px dark:text-[#E5C773] sm:text-xl"
+          className={`group relative inline-block font-display text-base font-bold tracking-tight whitespace-nowrap shrink-0 transition-[color,transform,text-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-px sm:text-xl ${
+            scrolled
+              ? 'brand-gold-text-glow text-[#0F3D2E] dark:text-[#F0D68A]'
+              : 'text-[#0F3D2E] dark:text-[#E5C773]'
+          }`}
         >
-          <span>{propertyName}</span>
           <span
             aria-hidden="true"
-            className="block h-[2px] w-full origin-left scale-x-0 bg-gradient-to-r from-[#C69C3A] to-[#E5C773] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
+            className={`brand-gold-halo absolute -inset-x-3 -inset-y-1.5 -z-10 rounded-full ${
+              scrolled ? 'brand-gold-halo-active' : ''
+            }`}
+          />
+          <span className="relative z-10">{propertyName}</span>
+          <span
+            aria-hidden="true"
+            className="relative z-10 block h-[2px] w-full origin-left scale-x-0 bg-gradient-to-r from-[#C69C3A] to-[#E5C773] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
           />
         </a>
 
