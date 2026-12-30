@@ -197,19 +197,19 @@ export default function App() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#092119]/92 via-[#0F3D2E]/65 to-[#092119]/40 dark:from-[#040C09]/95 dark:via-[#081C15]/70 dark:to-[#040C09]/45" />
         </div>
 
-        <div className="relative mx-auto flex min-h-[520px] max-w-6xl flex-col justify-end px-4 py-16 sm:px-6 md:min-h-[600px] md:py-24 lg:px-8">
-          <div className="max-w-2xl">
+        <div className="relative mx-auto flex min-h-[520px] max-w-6xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6 md:min-h-[600px] md:py-24 lg:px-8">
+          <div className="mx-auto flex max-w-2xl flex-col items-center">
             <p className="animate-rise-in animate-delay-100 text-xs font-semibold tracking-wider text-[#E5C773]">
               Kimathi, Nyeri · Near the Seminary
             </p>
             <h1 className="animate-rise-in animate-delay-200 mt-3 font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl md:text-6xl">
               {settings.tagline}
             </h1>
-            <p className="animate-rise-in animate-delay-320 mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-base">
+            <p className="animate-rise-in animate-delay-320 mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-white/90 sm:text-base">
               Clean, quiet furnished stays in the heart of Nyeri. Request online to hold your dates for 2 hours while we confirm your booking or verify payment.
             </p>
 
-            <div className="animate-rise-in animate-delay-440 mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="animate-rise-in animate-delay-440 mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-center">
               <button
                 type="button"
                 onClick={() => openBooking()}
