@@ -114,7 +114,7 @@ export const requireStaff = async (
 
     if (!member || !member.isActive) {
       res.status(403).json({
-        error: 'Access denied. Ask the Sondeep Air BnB owner to invite your email under Staff Accounts.',
+        error: 'Access denied. Ask the Sondip Air BnB owner to invite your email under Staff Accounts.',
       });
       return;
     }

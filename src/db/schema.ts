@@ -133,7 +133,7 @@ export const staffUsers = pgTable('staff_users', {
 
 export const propertySettings = pgTable('property_settings', {
   id: serial('id').primaryKey(),
-  propertyName: text('property_name').notNull().default('Sondeep Air BnB'),
+  propertyName: text('property_name').notNull().default('Sondip Air BnB'),
   tagline: text('tagline').notNull().default('Your comfortable home away from home.'),
   locationLabel: text('location_label').notNull().default('Kimathi, Nyeri, Kenya — Near the Seminary'),
   primaryPhone: text('primary_phone').notNull().default('0727 774 419'),
@@ -172,5 +172,19 @@ export const guestReviews = pgTable('guest_reviews', {
   comment: text('comment').notNull(),
   stayLabel: text('stay_label').notNull().default(''),
   isApproved: boolean('is_approved').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const staffAuditLogs = pgTable('staff_audit_logs', {
+  id: serial('id').primaryKey(),
+  actorEmail: text('actor_email').notNull(),
+  actorName: text('actor_name').notNull(),
+  actorRole: text('actor_role').notNull(), // owner | caretaker
+  action: text('action').notNull(),
+  category: text('category').notNull(), // check_in | booking | payment | review | settings | staff
+  targetType: text('target_type').notNull(), // booking | review | staff | settings
+  targetId: text('target_id'),
+  summary: text('summary').notNull(),
+  details: jsonb('details').$type<Record<string, unknown>>(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Menu, Moon, Sun, X } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface GuestHeaderProps {
   propertyName: string;
@@ -255,6 +256,9 @@ export function GuestHeader({
             >
               Admin Console
             </button>
+            <div className="pt-1">
+              <PWAInstallButton variant="drawer" onActionComplete={() => setMobileOpen(false)} />
+            </div>
           </div>
         </div>
       )}

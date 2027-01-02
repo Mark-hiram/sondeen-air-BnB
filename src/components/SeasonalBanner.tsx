@@ -36,7 +36,7 @@ export function SeasonalBanner({
   };
 
   const whatsappMessage =
-    'Hello Sondeep Air BnB, I would like to inquire about the seasonal discounted weekly rate for an extended stay (7+ nights) in Kimathi, Nyeri.';
+    'Hello Sondip Air BnB, I would like to inquire about the seasonal discounted weekly rate for an extended stay (7+ nights) in Kimathi, Nyeri.';
 
   return (
     <aside

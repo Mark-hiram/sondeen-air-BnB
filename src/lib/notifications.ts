@@ -152,7 +152,7 @@ export async function dispatchBookingNotification(params: {
   }
 
   const message =
-    `Sondeep Air BnB — ${headline}\n` +
+    `Sondip Air BnB — ${headline}\n` +
     `Ref: ${params.reference}\n` +
     `Guest: ${params.guestName}\n` +
     `Unit: ${params.unitName}\n` +
@@ -181,7 +181,7 @@ export async function dispatchBookingNotification(params: {
 
   // Email notification (optional)
   if (params.guestEmail && params.guestEmail.includes('@')) {
-    const subject = `Sondeep Air BnB: ${headline} (${params.reference})`;
+    const subject = `Sondip Air BnB: ${headline} (${params.reference})`;
     const emailResult = await sendEmailViaSmtp(params.guestEmail, subject, message);
     try {
       await db.insert(notificationsLog).values({

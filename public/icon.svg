@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#144F3B" />
+      <stop offset="100%" stop-color="#09261C" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F0D68A" />
+      <stop offset="55%" stop-color="#C69C3A" />
+      <stop offset="100%" stop-color="#A87F24" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <rect x="26" y="26" width="460" height="460" rx="88" fill="none" stroke="url(#gold)" stroke-width="4" stroke-opacity="0.38" />
+  <!-- Roofline silhouette -->
+  <path d="M120 226 L256 118 L392 226" fill="none" stroke="url(#gold)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Warm finial diamond -->
+  <polygon points="256,74 274,92 256,110 238,92" fill="#E5C773" />
+  <!-- Bold serif-inspired S monogram -->
+  <text x="256" y="376" text-anchor="middle" font-family="Georgia, 'Playfair Display', serif" font-size="220" font-weight="700" fill="#F8F3E3" letter-spacing="-4">S</text>
+  <!-- Threshold accent bar -->
+  <rect x="176" y="404" width="160" height="14" rx="7" fill="url(#gold)" />
+</svg>

@@ -19,7 +19,7 @@ const CURATED_PHOTOS: GalleryItem[] = [
   {
     id: 'courtyard-exterior',
     src: '/src/assets/images/sondeep_hero_1798559011467.jpg',
-    title: 'Sondeep Residence',
+    title: 'Sondip Residence',
     caption: 'Peaceful gated exterior in Kimathi, Nyeri, just moments from the Seminary.',
     category: 'grounds',
     featured: true,
@@ -94,7 +94,7 @@ export function PhotoGallery({ units }: PhotoGalleryProps) {
           id: `unit-${unit.id}-${photo.id}`,
           src: photo.url,
           title: unit.name,
-          caption: photo.caption || `${unit.name} interior view at Sondeep Air BnB.`,
+          caption: photo.caption || `${unit.name} interior view at Sondip Air BnB.`,
           category: 'interiors',
         });
       }

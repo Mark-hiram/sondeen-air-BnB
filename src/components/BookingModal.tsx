@@ -307,7 +307,7 @@ export function BookingModal({
               <a
                 href={toWhatsAppHref(
                   settings.primaryPhone,
-                  `Hello Sondeep Air BnB! I have just booked ${confirmedBooking.unitName} (${confirmedBooking.reference}) from ${confirmedBooking.checkIn} to ${confirmedBooking.checkOut} for ${confirmedBooking.guestName}.`,
+                  `Hello Sondip Air BnB! I have just booked ${confirmedBooking.unitName} (${confirmedBooking.reference}) from ${confirmedBooking.checkIn} to ${confirmedBooking.checkOut} for ${confirmedBooking.guestName}.`,
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

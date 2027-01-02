@@ -119,6 +119,54 @@
   animation: soft-pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+@keyframes badge-soft-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes badge-halo-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  75% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes badge-arrival-pop {
+  0% {
+    transform: scale(0.88);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-badge-soft-pulse {
+  animation: badge-soft-pulse 2.4s ease-in-out infinite;
+}
+
+.animate-badge-halo {
+  animation: badge-halo-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-badge-arrival {
+  animation: badge-arrival-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes nav-drop {
   from {
     opacity: 0;
@@ -311,31 +359,87 @@
   }
 }
 
-/* Printable receipt mode */
+/* Printable receipt mode — dedicated A4 layout with exact brand colors */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #18241e !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   body * {
     visibility: hidden;
   }
+
+  /* Collapse page content outside the open receipt modal so page 1 starts at top */
+  #top {
+    min-height: 0 !important;
+    background: #ffffff !important;
+  }
+  #top > *:not(.receipt-modal-backdrop),
+  #root > *:not(#top):not(.receipt-modal-backdrop) {
+    display: none !important;
+  }
+
+  .receipt-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  .receipt-modal-shell {
+    position: static !important;
+    display: block !important;
+    max-height: none !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    animation: none !important;
+  }
+
+  .receipt-scroll-area {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
   #printable-receipt,
   #printable-receipt * {
-    visibility: visible;
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
   #printable-receipt {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
-    max-width: 100%;
-    background: #ffffff !important;
-    color: #18241e !important;
-    padding: 24px !important;
-    box-shadow: none !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
     border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
   }
-  #printable-receipt * {
-    color: #18241e !important;
-    border-color: #dde3df !important;
+
+  .receipt-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
+
   .no-print {
     display: none !important;
   }

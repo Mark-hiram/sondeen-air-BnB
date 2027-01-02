@@ -34,7 +34,7 @@ export function FaqSection({ settings }: FaqSectionProps) {
     {
       id: 'parking',
       question: 'Is parking available and is the compound secure?',
-      answer: `Yes. Sondeep Air BnB sits inside a calm, gated residential compound in ${settings.locationLabel} with free on-site parking available for guests throughout their stay.`,
+      answer: `Yes. Sondip Air BnB sits inside a calm, gated residential compound in ${settings.locationLabel} with free on-site parking available for guests throughout their stay.`,
     },
     {
       id: 'cancellation',
@@ -72,7 +72,7 @@ export function FaqSection({ settings }: FaqSectionProps) {
               Good to know before you arrive
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#52615A] dark:text-[#A7B8B0]">
-              Quick answers about check-in timing, parking, payments, and flexible cancellations at Sondeep Air BnB.
+              Quick answers about check-in timing, parking, payments, and flexible cancellations at Sondip Air BnB.
             </p>
 
             <div className="mt-7 rounded-2xl border border-[#DDE3DF] bg-[#F7F8F6] p-5 dark:border-[#1E3A30] dark:bg-[#0D1E18]">
@@ -93,7 +93,7 @@ export function FaqSection({ settings }: FaqSectionProps) {
                 <a
                   href={toWhatsAppHref(
                     settings.primaryPhone,
-                    'Hello Sondeep Air BnB, I have a quick question about a stay.',
+                    'Hello Sondip Air BnB, I have a quick question about a stay.',
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

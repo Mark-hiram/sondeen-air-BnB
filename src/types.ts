@@ -222,3 +222,25 @@ export interface ReviewsSummary {
   averageRating: number;
   totalCount: number;
 }
+
+export type AuditLogCategory =
+  | 'check_in'
+  | 'booking'
+  | 'payment'
+  | 'review'
+  | 'settings'
+  | 'staff';
+
+export interface StaffAuditLogItem {
+  id: number;
+  actorEmail: string;
+  actorName: string;
+  actorRole: StaffRole;
+  action: string;
+  category: AuditLogCategory;
+  targetType: string;
+  targetId: string | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}

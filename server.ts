@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from './src/db/index.ts';
 import {
   blockedDates,
@@ -13,6 +13,7 @@ import {
   payments,
   propertySettings,
   seasonalRates,
+  staffAuditLogs,
   staffUsers,
   unitPhotos,
   units,
@@ -62,7 +63,8 @@ import {
   verifyCallbackSecret,
 } from './src/lib/mpesa.ts';
 import { processMpesaStkCallback } from './src/lib/mpesaCallback.ts';
-import type { GuestSummary } from './src/types.ts';
+import { recordStaffAuditLog } from './src/lib/audit.ts';
+import type { AuditLogCategory, GuestSummary } from './src/types.ts';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -732,7 +734,7 @@ app.post('/api/public/bookings/:reference/mpesa/stk-push', publicMpesaLimiter, a
       phone254: mpesaPhone,
       amountKes: amountDueKes,
       accountReference: row.booking.reference,
-      transactionDesc: 'Sondeep Stay',
+      transactionDesc: 'Sondip Stay',
     });
 
     const extendedHold = extendHoldForPaymentInProgress(row.booking.holdExpiresAt);
@@ -1241,6 +1243,23 @@ app.post('/api/admin/bookings', requireAuth, requireStaff, async (req: AuthReque
       return row;
     });
 
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action: 'booking_created',
+      category: 'booking',
+      targetType: 'booking',
+      targetId: created.reference,
+      summary: `Created walk-in booking ${created.reference} for ${created.guestName} (${unitRow.name})`,
+      details: {
+        unit: unitRow.name,
+        checkIn: created.checkIn,
+        checkOut: created.checkOut,
+        status: created.status,
+        totalAmountKes: created.totalAmountKes,
+        markedPaidNow: input.markPaidNow,
+      },
+    });
+
     res.status(201).json({
       booking: serializeBookingRow(created, unitRow.name, settings.freeCancellationHours),
     });
@@ -1422,6 +1441,93 @@ app.patch('/api/admin/bookings/:id', requireAuth, requireStaff, async (req: Auth
       });
     }
 
+    const bookingChanges: Record<string, { from: unknown; to: unknown }> = {};
+    if (updated.status !== existing.status) {
+      bookingChanges['status'] = { from: existing.status, to: updated.status };
+    }
+    if (updated.unitId !== existing.unitId) {
+      bookingChanges['unitId'] = { from: existing.unitId, to: updated.unitId };
+    }
+    if (updated.checkIn !== existing.checkIn) {
+      bookingChanges['checkIn'] = { from: existing.checkIn, to: updated.checkIn };
+    }
+    if (updated.checkOut !== existing.checkOut) {
+      bookingChanges['checkOut'] = { from: existing.checkOut, to: updated.checkOut };
+    }
+    if (updated.customCheckInTime !== existing.customCheckInTime) {
+      bookingChanges['checkInTime'] = {
+        from: existing.customCheckInTime,
+        to: updated.customCheckInTime,
+      };
+    }
+    if (updated.customCheckOutTime !== existing.customCheckOutTime) {
+      bookingChanges['checkOutTime'] = {
+        from: existing.customCheckOutTime,
+        to: updated.customCheckOutTime,
+      };
+    }
+    if (updated.guestCount !== existing.guestCount) {
+      bookingChanges['guestCount'] = { from: existing.guestCount, to: updated.guestCount };
+    }
+    if (updated.guestName !== existing.guestName) {
+      bookingChanges['guestName'] = { from: existing.guestName, to: updated.guestName };
+    }
+    if (updated.guestPhone !== existing.guestPhone) {
+      bookingChanges['guestPhone'] = { from: existing.guestPhone, to: updated.guestPhone };
+    }
+    if (updated.cancellationStatus !== existing.cancellationStatus) {
+      bookingChanges['cancellationStatus'] = {
+        from: existing.cancellationStatus,
+        to: updated.cancellationStatus,
+      };
+    }
+    if (updated.totalAmountKes !== existing.totalAmountKes) {
+      bookingChanges['totalAmountKes'] = {
+        from: existing.totalAmountKes,
+        to: updated.totalAmountKes,
+      };
+    }
+    if (updated.notes !== existing.notes) {
+      bookingChanges['notes'] = { from: existing.notes, to: updated.notes };
+    }
+
+    if (Object.keys(bookingChanges).length > 0) {
+      let action = 'booking_updated';
+      let category: AuditLogCategory = 'booking';
+      let summary = `Updated booking ${updated.reference} for ${updated.guestName} (${unitRow.name})`;
+
+      if (existing.status !== 'checked_in' && updated.status === 'checked_in') {
+        action = 'check_in_verified';
+        category = 'check_in';
+        summary = `Verified check-in for ${updated.guestName} (${updated.reference}) in ${unitRow.name}`;
+      } else if (existing.status !== 'checked_out' && updated.status === 'checked_out') {
+        action = 'check_out_verified';
+        category = 'check_in';
+        summary = `Verified check-out for ${updated.guestName} (${updated.reference}) from ${unitRow.name}`;
+      } else if (existing.status === 'pending_payment' && updated.status === 'confirmed') {
+        action = 'booking_approved';
+        category = 'booking';
+        summary = `Approved booking ${updated.reference} for ${updated.guestName} (${unitRow.name})`;
+      } else if (existing.status !== 'cancelled' && updated.status === 'cancelled') {
+        action = 'booking_cancelled';
+        category = 'booking';
+        summary = `Cancelled booking ${updated.reference} for ${updated.guestName} (${unitRow.name})`;
+      }
+
+      void recordStaffAuditLog({
+        actor: req.staff!,
+        action,
+        category,
+        targetType: 'booking',
+        targetId: updated.reference,
+        summary,
+        details: {
+          unit: unitRow.name,
+          changes: bookingChanges,
+        },
+      });
+    }
+
     res.json({
       booking: serializeBookingRow(updated, unitRow.name, settings.freeCancellationHours),
     });
@@ -1516,6 +1622,40 @@ app.post('/api/admin/bookings/:id/record-payment', requireAuth, requireStaff, as
       primaryPhone: settings.primaryPhone,
       secondaryPhone: settings.secondaryPhone,
     });
+
+    const autoConfirmed =
+      existing.booking.status === 'pending_payment' && updated.status === 'confirmed';
+
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action: 'payment_recorded',
+      category: 'payment',
+      targetType: 'booking',
+      targetId: updated.reference,
+      summary: `Recorded ${formatKes(parsed.data.amountKes)} ${parsed.data.method.replace('_', ' ')} payment for ${updated.reference} (${updated.guestName})`,
+      details: {
+        amountKes: parsed.data.amountKes,
+        method: parsed.data.method,
+        mpesaReceiptNumber: parsed.data.mpesaReceiptNumber || null,
+        paymentStatus: updated.paymentStatus,
+        autoConfirmed,
+      },
+    });
+
+    if (autoConfirmed) {
+      void recordStaffAuditLog({
+        actor: req.staff!,
+        action: 'booking_approved',
+        category: 'booking',
+        targetType: 'booking',
+        targetId: updated.reference,
+        summary: `Approved booking ${updated.reference} after payment confirmation (${updated.guestName})`,
+        details: {
+          unit: existing.unitName,
+          changes: { status: { from: existing.booking.status, to: updated.status } },
+        },
+      });
+    }
 
     res.json({ ok: true });
   } catch (error) {
@@ -2023,6 +2163,66 @@ app.get('/api/admin/reviews', requireAuth, requireStaff, async (_req: AuthReques
   }
 });
 
+const bulkReviewsSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(200),
+  isApproved: z.boolean(),
+});
+
+app.post('/api/admin/reviews/bulk', requireAuth, requireStaff, async (req: AuthRequest, res: Response) => {
+  const parsed = bulkReviewsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide one or more valid review IDs and an approval status.' });
+    return;
+  }
+
+  const uniqueIds = Array.from(new Set(parsed.data.ids));
+  try {
+    const updatedRows = await db
+      .update(guestReviews)
+      .set({ isApproved: parsed.data.isApproved })
+      .where(inArray(guestReviews.id, uniqueIds))
+      .returning();
+
+    if (updatedRows.length === 0) {
+      res.status(404).json({ error: 'No matching reviews found.' });
+      return;
+    }
+
+    const action = parsed.data.isApproved ? 'reviews_bulk_approved' : 'reviews_bulk_hidden';
+    const verb = parsed.data.isApproved ? 'Approved' : 'Hid';
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action,
+      category: 'review',
+      targetType: 'review',
+      targetId: `${updatedRows.length} reviews`,
+      summary: `${verb} ${updatedRows.length} guest ${updatedRows.length === 1 ? 'review' : 'reviews'} in bulk`,
+      details: {
+        isApproved: parsed.data.isApproved,
+        count: updatedRows.length,
+        reviewIds: updatedRows.map((r) => r.id),
+      },
+    });
+
+    res.json({
+      reviews: updatedRows.map((r) => ({
+        id: r.id,
+        guestName: r.guestName,
+        unitName: r.unitName,
+        rating: r.rating,
+        comment: r.comment,
+        stayLabel: r.stayLabel,
+        isApproved: r.isApproved,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      updatedCount: updatedRows.length,
+    });
+  } catch (error) {
+    console.error('Admin bulk review moderation error:', error);
+    res.status(500).json({ error: 'Unable to update selected reviews.' });
+  }
+});
+
 app.patch('/api/admin/reviews/:id', requireAuth, requireStaff, async (req: AuthRequest, res: Response) => {
   const id = Number(req.params['id']);
   if (!Number.isInteger(id) || id <= 0 || typeof req.body?.isApproved !== 'boolean') {
@@ -2039,6 +2239,21 @@ app.patch('/api/admin/reviews/:id', requireAuth, requireStaff, async (req: AuthR
       res.status(404).json({ error: 'Review not found.' });
       return;
     }
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action: updated.isApproved ? 'review_approved' : 'review_hidden',
+      category: 'review',
+      targetType: 'review',
+      targetId: updated.id,
+      summary: `${updated.isApproved ? 'Approved' : 'Hid'} guest review by ${updated.guestName} (${updated.unitName}, ${updated.rating}★)`,
+      details: {
+        guestName: updated.guestName,
+        unitName: updated.unitName,
+        rating: updated.rating,
+        isApproved: updated.isApproved,
+      },
+    });
+
     res.json({
       review: {
         id: updated.id,
@@ -2067,11 +2282,31 @@ app.delete('/api/admin/reviews/:id', requireAuth, requireStaff, async (req: Auth
     const [deleted] = await db
       .delete(guestReviews)
       .where(eq(guestReviews.id, id))
-      .returning({ id: guestReviews.id });
+      .returning({
+        id: guestReviews.id,
+        guestName: guestReviews.guestName,
+        unitName: guestReviews.unitName,
+        rating: guestReviews.rating,
+      });
     if (!deleted) {
       res.status(404).json({ error: 'Review not found.' });
       return;
     }
+
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action: 'review_deleted',
+      category: 'review',
+      targetType: 'review',
+      targetId: deleted.id,
+      summary: `Deleted guest review by ${deleted.guestName} (${deleted.unitName}, ${deleted.rating}★)`,
+      details: {
+        guestName: deleted.guestName,
+        unitName: deleted.unitName,
+        rating: deleted.rating,
+      },
+    });
+
     res.json({ ok: true });
   } catch (error) {
     console.error('Admin review delete error:', error);
@@ -2108,6 +2343,20 @@ app.post('/api/admin/staff', requireAuth, requireOwner, async (req: AuthRequest,
         isActive: true,
       })
       .returning();
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action: 'staff_invited',
+      category: 'staff',
+      targetType: 'staff',
+      targetId: created.email,
+      summary: `Invited ${created.displayName} (${created.email}) as ${created.role}`,
+      details: {
+        email: created.email,
+        displayName: created.displayName,
+        role: created.role,
+      },
+    });
+
     res.status(201).json({ member: { ...created, createdAt: created.createdAt.toISOString() } });
   } catch (error) {
     if (isPgErrorCode(error, '23505')) {
@@ -2128,6 +2377,7 @@ app.patch('/api/admin/staff/:id', requireAuth, requireOwner, async (req: AuthReq
       res.status(400).json({ error: 'You cannot remove your own owner access.' });
       return;
     }
+    const [before] = await db.select().from(staffUsers).where(eq(staffUsers.id, id)).limit(1);
     const [updated] = await db
       .update(staffUsers)
       .set({
@@ -2140,6 +2390,26 @@ app.patch('/api/admin/staff/:id', requireAuth, requireOwner, async (req: AuthReq
       res.status(404).json({ error: 'Staff member not found.' });
       return;
     }
+
+    const staffChanges: Record<string, { from: unknown; to: unknown }> = {};
+    if (before && before.role !== updated.role) {
+      staffChanges['role'] = { from: before.role, to: updated.role };
+    }
+    if (before && before.isActive !== updated.isActive) {
+      staffChanges['isActive'] = { from: before.isActive, to: updated.isActive };
+    }
+    if (Object.keys(staffChanges).length > 0) {
+      void recordStaffAuditLog({
+        actor: req.staff!,
+        action: 'staff_updated',
+        category: 'staff',
+        targetType: 'staff',
+        targetId: updated.email,
+        summary: `Updated staff access for ${updated.displayName} (${updated.email})`,
+        details: { changes: staffChanges },
+      });
+    }
+
     res.json({ member: { ...updated, createdAt: updated.createdAt.toISOString() } });
   } catch (error) {
     console.error('Update staff error:', error);
@@ -2154,7 +2424,30 @@ app.delete('/api/admin/staff/:id', requireAuth, requireOwner, async (req: AuthRe
     return;
   }
   try {
-    await db.delete(staffUsers).where(eq(staffUsers.id, id));
+    const [deleted] = await db
+      .delete(staffUsers)
+      .where(eq(staffUsers.id, id))
+      .returning({
+        id: staffUsers.id,
+        email: staffUsers.email,
+        displayName: staffUsers.displayName,
+        role: staffUsers.role,
+      });
+    if (!deleted) {
+      res.status(404).json({ error: 'Staff member not found.' });
+      return;
+    }
+
+    void recordStaffAuditLog({
+      actor: req.staff!,
+      action: 'staff_removed',
+      category: 'staff',
+      targetType: 'staff',
+      targetId: deleted.email,
+      summary: `Removed staff account ${deleted.displayName} (${deleted.email})`,
+      details: { email: deleted.email, role: deleted.role },
+    });
+
     res.json({ ok: true });
   } catch (error) {
     console.error('Delete staff error:', error);
@@ -2194,10 +2487,117 @@ app.patch('/api/admin/settings', requireAuth, requireOwner, async (req: AuthRequ
       .set({ ...parsed.data, updatedAt: new Date() })
       .where(eq(propertySettings.id, current.id))
       .returning();
+    const settingChanges: Record<string, { from: unknown; to: unknown }> = {};
+    const changedLabels: string[] = [];
+    for (const [key, nextVal] of Object.entries(parsed.data)) {
+      if (nextVal === undefined) continue;
+      const prevVal = (current as unknown as Record<string, unknown>)[key];
+      if (JSON.stringify(prevVal) !== JSON.stringify(nextVal)) {
+        settingChanges[key] = { from: prevVal ?? null, to: nextVal };
+        changedLabels.push(key.replace(/([A-Z])/g, ' $1').trim().toLowerCase());
+      }
+    }
+
+    if (changedLabels.length > 0) {
+      const preview =
+        changedLabels.length <= 3
+          ? changedLabels.join(', ')
+          : `${changedLabels.slice(0, 3).join(', ')} (+${changedLabels.length - 3} more)`;
+      void recordStaffAuditLog({
+        actor: req.staff!,
+        action: 'settings_updated',
+        category: 'settings',
+        targetType: 'settings',
+        targetId: String(updated.id),
+        summary: `Updated property settings: ${preview}`,
+        details: { changes: settingChanges },
+      });
+    }
+
     res.json({ settings: updated });
   } catch (error) {
     console.error('Settings update error:', error);
     res.status(500).json({ error: 'Unable to save settings.' });
+  }
+});
+
+// Staff audit log (read-only)
+const ALLOWED_AUDIT_CATEGORIES = new Set<AuditLogCategory>([
+  'check_in',
+  'booking',
+  'payment',
+  'review',
+  'settings',
+  'staff',
+]);
+
+app.get('/api/admin/audit-logs', requireAuth, requireStaff, async (req: AuthRequest, res: Response) => {
+  try {
+    const rawCategory = typeof req.query['category'] === 'string' ? req.query['category'].trim() : '';
+    const rawQuery = typeof req.query['q'] === 'string' ? req.query['q'].trim() : '';
+    const rawLimit = Number(req.query['limit']);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(300, Math.floor(rawLimit)))
+      : 150;
+
+    const conditions = [];
+    if (rawCategory && ALLOWED_AUDIT_CATEGORIES.has(rawCategory as AuditLogCategory)) {
+      conditions.push(eq(staffAuditLogs.category, rawCategory));
+    }
+    if (rawQuery) {
+      const escaped = rawQuery.replace(/[\\%_]/g, '\\$&');
+      const pattern = `%${escaped}%`;
+      conditions.push(
+        or(
+          ilike(staffAuditLogs.summary, pattern),
+          ilike(staffAuditLogs.actorName, pattern),
+          ilike(staffAuditLogs.actorEmail, pattern),
+          ilike(staffAuditLogs.targetId, pattern),
+          ilike(staffAuditLogs.action, pattern),
+        ),
+      );
+    }
+
+    const baseQuery = db.select().from(staffAuditLogs);
+    const filteredQuery = conditions.length > 0 ? baseQuery.where(and(...conditions)) : baseQuery;
+
+    const [rows, countRows] = await Promise.all([
+      filteredQuery.orderBy(desc(staffAuditLogs.createdAt), desc(staffAuditLogs.id)).limit(limit),
+      db
+        .select({
+          total: sql<number>`COUNT(*)::int`,
+          checkIns: sql<number>`COUNT(*) FILTER (WHERE ${staffAuditLogs.action} IN ('check_in_verified', 'check_out_verified'))::int`,
+          approvals: sql<number>`COUNT(*) FILTER (WHERE ${staffAuditLogs.action} = 'booking_approved')::int`,
+          settingsChanges: sql<number>`COUNT(*) FILTER (WHERE ${staffAuditLogs.category} = 'settings')::int`,
+        })
+        .from(staffAuditLogs),
+    ]);
+
+    const c = countRows[0];
+    res.json({
+      logs: rows.map((row) => ({
+        id: row.id,
+        actorEmail: row.actorEmail,
+        actorName: row.actorName,
+        actorRole: row.actorRole as 'owner' | 'caretaker',
+        action: row.action,
+        category: row.category as AuditLogCategory,
+        targetType: row.targetType,
+        targetId: row.targetId,
+        summary: row.summary,
+        details: (row.details as Record<string, unknown> | null) ?? null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      counts: {
+        total: Number(c?.total ?? 0),
+        checkIns: Number(c?.checkIns ?? 0),
+        approvals: Number(c?.approvals ?? 0),
+        settingsChanges: Number(c?.settingsChanges ?? 0),
+      },
+    });
+  } catch (error) {
+    console.error('Admin audit log fetch error:', error);
+    res.status(500).json({ error: 'Unable to load staff audit log.' });
   }
 });
 
@@ -2259,7 +2659,7 @@ app.get('/api/admin/export/bookings.csv', requireAuth, requireStaff, async (_req
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="sondeep-bookings-${getNairobiTodayIso()}.csv"`,
+      `attachment; filename="sondip-bookings-${getNairobiTodayIso()}.csv"`,
     );
     res.send([header, ...lines].join('\r\n'));
   } catch (error) {
@@ -2321,7 +2721,7 @@ app.get('/api/admin/export/payments.csv', requireAuth, requireStaff, async (_req
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="sondeep-payments-${getNairobiTodayIso()}.csv"`,
+      `attachment; filename="sondip-payments-${getNairobiTodayIso()}.csv"`,
     );
     res.send([header, ...lines].join('\r\n'));
   } catch (error) {
@@ -2339,11 +2739,42 @@ async function startServer() {
   const isProd = process.env['NODE_ENV'] === 'production';
 
   if (!isProd) {
+    // AI Studio's preview proxy does not forward Vite's HMR WebSocket port (24678).
+    if (!process.env['DISABLE_HMR']) {
+      process.env['DISABLE_HMR'] = 'true';
+    }
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
+    if (process.env['DISABLE_HMR'] === 'true') {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const transformed = await vite.transformRequest('/@vite/client');
+          if (!transformed?.code) {
+            next();
+            return;
+          }
+          const code = transformed.code
+            .replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket disabled in preview proxy */',
+            )
+            .replace(
+              'else throw new SendBeforeConnectError("send was called before connect");',
+              'else return;',
+            )
+            .replace(
+              'await invokeableTransport.send(data);',
+              'return;',
+            );
+          res.type('application/javascript').send(code);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
@@ -2359,7 +2790,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Sondeep Air BnB server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Sondip Air BnB server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

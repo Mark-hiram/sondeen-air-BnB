@@ -56,7 +56,7 @@ export function LocationMap({ settings }: LocationMapProps) {
                 <a
                   href={toWhatsAppHref(
                     settings.primaryPhone,
-                    'Hello Sondeep Air BnB, I would like to inquire about availability.',
+                    'Hello Sondip Air BnB, I would like to inquire about availability.',
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

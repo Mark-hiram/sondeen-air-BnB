@@ -251,7 +251,7 @@ export function AdminBookings({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sondeep-bookings-${today}.csv`;
+      a.download = `sondip-bookings-${today}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {

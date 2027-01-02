@@ -24,6 +24,8 @@ import { PhotoGallery } from './components/PhotoGallery';
 import { GuestReviews } from './components/GuestReviews';
 import { FaqSection } from './components/FaqSection';
 import { SeasonalBanner } from './components/SeasonalBanner';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 const HERO_IMG = '/src/assets/images/sondeep_hero_1798559011467.jpg';
 const COURTYARD_IMG = '/src/assets/images/nyeri_garden_courtyard_1798559010954.jpg';
@@ -31,7 +33,7 @@ const MT_KENYA_BG = '/src/assets/images/mount_kenya_snow_peaks_1798561556177.jpg
 
 const FALLBACK_SETTINGS: PropertySettings = {
   id: 1,
-  propertyName: 'Sondeep Air BnB',
+  propertyName: 'Sondip Air BnB',
   tagline: 'Your comfortable home away from home.',
   locationLabel: 'Kimathi, Nyeri, Kenya — Near the Seminary',
   primaryPhone: '0727 774 419',
@@ -143,6 +145,7 @@ export default function App() {
             onClose={() => setReceiptBooking(null)}
           />
         )}
+        <OfflineIndicator />
       </>
     );
   }
@@ -190,7 +193,7 @@ export default function App() {
         <div className="absolute inset-0">
           <SafeImage
             src={HERO_IMG}
-            alt="Sondeep Air BnB residence in Kimathi, Nyeri"
+            alt="Sondip Air BnB residence in Kimathi, Nyeri"
             loading="eager"
             className="animate-hero-settle h-full w-full object-cover"
           />
@@ -228,7 +231,7 @@ export default function App() {
                 <a
                   href={toWhatsAppHref(
                     settings.primaryPhone,
-                    'Hello Sondeep Air BnB, I would like to book a stay.',
+                    'Hello Sondip Air BnB, I would like to book a stay.',
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -290,7 +293,7 @@ export default function App() {
               <div className="group h-full overflow-hidden rounded-2xl">
                 <SafeImage
                   src={COURTYARD_IMG}
-                  alt="Peaceful garden courtyard at Sondeep Air BnB Nyeri"
+                  alt="Peaceful garden courtyard at Sondip Air BnB Nyeri"
                   className="h-72 w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] lg:h-full"
                 />
               </div>
@@ -387,6 +390,7 @@ export default function App() {
               </div>
               <p className="mt-2 text-xs text-white/75">{settings.tagline}</p>
               <p className="mt-1 text-xs text-white/60">{settings.locationLabel}</p>
+              <PWAInstallButton variant="footer" />
             </div>
             <div className="text-xs">
               <p className="font-semibold text-[#E5C773]">Quick Links</p>
@@ -433,7 +437,7 @@ export default function App() {
                 <a
                   href={toWhatsAppHref(
                     settings.secondaryPhone,
-                    'Hello Sondeep Air BnB, I would like to ask about room availability.',
+                    'Hello Sondip Air BnB, I would like to ask about room availability.',
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -470,6 +474,8 @@ export default function App() {
           onClose={() => setReceiptBooking(null)}
         />
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }

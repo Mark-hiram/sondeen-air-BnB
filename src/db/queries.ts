@@ -69,7 +69,7 @@ export async function ensureSeedData(): Promise<void> {
     const existingSettings = await db.select().from(propertySettings).limit(1);
     if (existingSettings.length === 0) {
       await db.insert(propertySettings).values({
-        propertyName: 'Sondeep Air BnB',
+        propertyName: 'Sondip Air BnB',
         tagline: 'Your comfortable home away from home.',
         locationLabel: 'Kimathi, Nyeri, Kenya — Near the Seminary',
         primaryPhone: '0727 774 419',

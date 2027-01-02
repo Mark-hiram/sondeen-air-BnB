@@ -88,7 +88,7 @@ export function AdminRecords() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `sondeep-payments-${getTodayIsoLocal()}.csv`;
+    a.download = `sondip-payments-${getTodayIsoLocal()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

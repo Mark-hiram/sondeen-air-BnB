@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   ArrowLeft,
   Building2,
   CalendarDays,
   ClipboardList,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareQuote,
   Receipt,
   Settings,
   X,
@@ -15,6 +17,7 @@ import {
 import type {
   BookingRecord,
   DashboardSummary,
+  GuestReview,
   PropertySettings,
   StaffRole,
   Unit,
@@ -24,10 +27,12 @@ import { formatKes, formatPhoneDisplay, formatShortDate, formatTime12h } from '.
 import { AdminBookings } from './admin/AdminBookings';
 import { AdminCalendar } from './admin/AdminCalendar';
 import { AdminUnits } from './admin/AdminUnits';
+import { AdminReviews } from './admin/AdminReviews';
 import { AdminRecords } from './admin/AdminRecords';
+import { AdminAuditLog } from './admin/AdminAuditLog';
 import { AdminSettings } from './admin/AdminSettings';
 
-type AdminTab = 'dashboard' | 'bookings' | 'calendar' | 'units' | 'records' | 'settings';
+type AdminTab = 'dashboard' | 'bookings' | 'calendar' | 'units' | 'reviews' | 'records' | 'audit' | 'settings';
 
 interface AdminAppProps {
   onBackToGuest: () => void;
@@ -57,8 +62,12 @@ export function AdminApp({
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
+  const [reviews, setReviews] = useState<GuestReview[]>([]);
   const [settings, setSettings] = useState<PropertySettings | null>(null);
   const [loadingData, setLoadingData] = useState(false);
+  const [newPendingPulse, setNewPendingPulse] = useState(false);
+  const [badgeArrivalKey, setBadgeArrivalKey] = useState(0);
+  const prevPendingCountRef = useRef<number | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -82,23 +91,26 @@ export function AdminApp({
       }
       setStaff(meData.staff as StaffMe);
 
-      const [dashRes, bkRes, unRes, setRes] = await Promise.all([
+      const [dashRes, bkRes, unRes, revRes, setRes] = await Promise.all([
         authFetch('/api/admin/dashboard'),
         authFetch('/api/admin/bookings'),
         authFetch('/api/admin/units'),
+        authFetch('/api/admin/reviews'),
         authFetch('/api/admin/settings'),
       ]);
 
-      const [dashJson, bkJson, unJson, setJson] = await Promise.all([
+      const [dashJson, bkJson, unJson, revJson, setJson] = await Promise.all([
         dashRes.json(),
         bkRes.json(),
         unRes.json(),
+        revRes.json(),
         setRes.json(),
       ]);
 
       setDashboard(dashJson as DashboardSummary);
       setBookings(bkJson.bookings ?? []);
       setUnits(unJson.units ?? []);
+      setReviews(revJson.reviews ?? []);
       setSettings(setJson.settings as PropertySettings);
       await onPublicDataChanged();
     } catch (err) {
@@ -124,12 +136,63 @@ export function AdminApp({
     }
   };
 
-  const navItems: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
+  const pendingReviewsCount = reviews.filter((r) => !r.isApproved).length;
+
+  useEffect(() => {
+    if (!staff) {
+      prevPendingCountRef.current = null;
+      setNewPendingPulse(false);
+      return;
+    }
+
+    const prev = prevPendingCountRef.current;
+    if (prev !== null && pendingReviewsCount > prev) {
+      setNewPendingPulse(true);
+      setBadgeArrivalKey((k) => k + 1);
+    } else if (pendingReviewsCount === 0) {
+      setNewPendingPulse(false);
+    }
+    prevPendingCountRef.current = pendingReviewsCount;
+  }, [pendingReviewsCount, staff]);
+
+  useEffect(() => {
+    if (!staff) return;
+    const interval = window.setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const res = await authFetch('/api/admin/reviews');
+        if (!res.ok) return;
+        const json = await res.json();
+        if (Array.isArray(json.reviews)) {
+          setReviews(json.reviews as GuestReview[]);
+        }
+      } catch {
+        // Keep current reviews state if background check fails
+      }
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [staff]);
+
+  const handleSelectTab = (nextTab: AdminTab) => {
+    setTab(nextTab);
+    if (nextTab === 'reviews') {
+      setNewPendingPulse(false);
+    }
+  };
+
+  const navItems: Array<{
+    id: AdminTab;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'bookings', label: 'Bookings', icon: ClipboardList },
     { id: 'calendar', label: 'Calendar', icon: CalendarDays },
     { id: 'units', label: 'Units & Rates', icon: Building2 },
+    { id: 'reviews', label: 'Reviews', icon: MessageSquareQuote, badge: pendingReviewsCount },
     { id: 'records', label: 'Payments & Guests', icon: Receipt },
+    { id: 'audit', label: 'Audit Log', icon: History },
     { id: 'settings', label: 'Settings & Staff', icon: Settings },
   ];
 
@@ -154,7 +217,7 @@ export function AdminApp({
             <span>Back to guest site</span>
           </button>
           <h1 className="mt-5 font-display text-2xl font-bold text-[#0F3D2E]">
-            Sondeep Air BnB
+            Sondip Air BnB
           </h1>
           <p className="mt-1 text-sm text-[#52615A]">
             Staff Console — Owner & Caretaker sign-in
@@ -196,7 +259,7 @@ export function AdminApp({
       <aside className="hidden w-60 shrink-0 flex-col justify-between bg-[#0F3D2E] p-5 text-white lg:flex">
         <div>
           <div className="border-b border-white/15 pb-4">
-            <div className="font-display text-xl font-bold text-white">Sondeep Air BnB</div>
+            <div className="font-display text-xl font-bold text-white">Sondip Air BnB</div>
             <div className="mt-0.5 text-xs text-[#E5C773] capitalize">
               {staff.role} console
             </div>
@@ -210,7 +273,7 @@ export function AdminApp({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
                   className={`flex min-h-[42px] w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
                     active
                       ? 'bg-[#C69C3A] text-[#0A291F]'
@@ -219,6 +282,34 @@ export function AdminApp({
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
+                  {typeof item.badge === 'number' && item.badge > 0 && (
+                    <span
+                      key={item.id === 'reviews' ? badgeArrivalKey : undefined}
+                      className={`relative ml-auto inline-flex items-center justify-center ${
+                        item.id === 'reviews' && newPendingPulse ? 'animate-badge-arrival' : ''
+                      }`}
+                    >
+                      {item.id === 'reviews' && (
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-0 rounded-full ${
+                            active ? 'bg-[#0F3D2E]/55' : 'bg-[#E5C773]/75'
+                          } ${
+                            newPendingPulse ? 'animate-badge-halo' : 'opacity-0'
+                          }`}
+                        />
+                      )}
+                      <span
+                        className={`relative rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                          active ? 'bg-[#0F3D2E] text-[#E5C773]' : 'bg-[#C69C3A] text-[#0A291F]'
+                        } ${
+                          item.id === 'reviews' && newPendingPulse ? 'animate-badge-soft-pulse' : ''
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -286,7 +377,7 @@ export function AdminApp({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setTab(item.id);
+                      handleSelectTab(item.id);
                       setMobileMenu(false);
                     }}
                     className={`flex min-h-[42px] items-center gap-2 rounded-lg px-3 text-xs font-medium ${
@@ -294,7 +385,35 @@ export function AdminApp({
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
+                    {typeof item.badge === 'number' && item.badge > 0 && (
+                      <span
+                        key={item.id === 'reviews' ? badgeArrivalKey : undefined}
+                        className={`relative ml-auto inline-flex items-center justify-center ${
+                          item.id === 'reviews' && newPendingPulse ? 'animate-badge-arrival' : ''
+                        }`}
+                      >
+                        {item.id === 'reviews' && (
+                          <span
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute inset-0 rounded-full ${
+                              tab === item.id ? 'bg-[#0F3D2E]/55' : 'bg-[#E5C773]/75'
+                            } ${
+                              newPendingPulse ? 'animate-badge-halo' : 'opacity-0'
+                            }`}
+                          />
+                        )}
+                        <span
+                          className={`relative rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                            tab === item.id ? 'bg-[#0F3D2E] text-[#E5C773]' : 'bg-[#C69C3A] text-[#0A291F]'
+                          } ${
+                            item.id === 'reviews' && newPendingPulse ? 'animate-badge-soft-pulse' : ''
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -315,7 +434,7 @@ export function AdminApp({
             <div className="space-y-6">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-[#0F3D2E]">
-                  Today at Sondeep Air BnB
+                  Today at Sondip Air BnB
                 </h2>
                 <p className="text-xs text-[#52615A] tabular-nums">{dashboard.todayDate}</p>
               </div>
@@ -451,10 +570,17 @@ export function AdminApp({
                 <div className="rounded-xl border border-[#DDE3DF] bg-white p-5">
                   <p className="text-xs text-[#52615A]">Attention Needed</p>
                   <p className="mt-1 font-mono text-2xl font-semibold text-[#8D6B1D] tabular-nums">
-                    {dashboard.pendingCancellationsCount}
+                    {dashboard.pendingCancellationsCount + pendingReviewsCount}
                   </p>
                   <p className="mt-1 text-xs text-[#52615A] tabular-nums">
-                    Cancellation requests awaiting review
+                    {dashboard.pendingCancellationsCount} cancel ·{' '}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('reviews')}
+                      className="font-medium text-[#0F3D2E] underline-offset-2 hover:underline"
+                    >
+                      {pendingReviewsCount} {pendingReviewsCount === 1 ? 'review' : 'reviews'}
+                    </button>
                   </p>
                 </div>
               </div>
@@ -603,7 +729,17 @@ export function AdminApp({
             <AdminUnits units={units} role={staff.role} onRefresh={loadAllAdminData} />
           )}
 
+          {tab === 'reviews' && (
+            <AdminReviews
+              reviews={reviews}
+              onReviewsChange={setReviews}
+              onRefresh={loadAllAdminData}
+            />
+          )}
+
           {tab === 'records' && <AdminRecords />}
+
+          {tab === 'audit' && <AdminAuditLog />}
 
           {tab === 'settings' && settings && (
             <AdminSettings

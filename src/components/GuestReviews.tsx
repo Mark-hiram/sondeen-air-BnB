@@ -508,7 +508,7 @@ export function GuestReviews({ units }: GuestReviewsProps) {
                 No guest reviews yet
               </h3>
               <p className="mx-auto mt-2 max-w-md text-sm text-[#52615A] dark:text-[#A7B8B0]">
-                Have you recently stayed at Sondeep Air BnB? Share a quick note and star rating to help fellow travelers visiting Nyeri.
+                Have you recently stayed at Sondip Air BnB? Share a quick note and star rating to help fellow travelers visiting Nyeri.
               </p>
               <button
                 type="button"
